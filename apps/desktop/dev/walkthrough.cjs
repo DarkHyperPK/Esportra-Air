@@ -1,12 +1,21 @@
 // Walks the producer journey in Chromium against dev/host.ts and saves screenshots (1600×1000, like the PRD pictures).
-//   node dev/walkthrough.cjs <out dir> [host url]
+//   node dev/walkthrough.cjs <out dir> [host url] [--port N] [--engine-port N]
+//   Defaults: dev host http://127.0.0.1:5320 (or --port N) and engine port 5399 (the dev host's defaults).
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const OUT = path.resolve(process.argv[2] || 'walkthrough');
-const HOST = process.argv[3] || 'http://127.0.0.1:5320';
+const flags = {};
+const positional = [];
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i];
+  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); flags[k] = v ?? process.argv[++i]; } else positional.push(a);
+}
+const OUT = path.resolve(positional[0] || 'walkthrough');
+const HOST_PORT = Number(flags.port) || 5320;
+const ENGINE_PORT = Number(flags['engine-port']) || 5399;
+const HOST = positional[1] || `http://127.0.0.1:${HOST_PORT}`;
 fs.mkdirSync(OUT, { recursive: true });
 const call = async (m) => (await fetch(`${HOST}/call/${m}`, { method: 'POST', body: '[]' })).json();
 
@@ -499,8 +508,8 @@ let failShot = async () => {};
 
   // Autopilot (S4): start, take two manual segments, let a round going live open a hold window, hold it, take now.
   await rail('Live');
-  const code = (await (await fetch('http://127.0.0.1:5320/call/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })).json()).match.code;
-  const post = (body) => fetch(`http://127.0.0.1:5399/api/${code}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const code = (await (await fetch(`${HOST}/call/snapshot`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })).json()).match.code;
+  const post = (body) => fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${code}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   await btn('Start autopilot');
   await page.locator('.next-card').getByText('Match intro', { exact: true }).waitFor();
   await shot('autopilot-armed');
@@ -718,16 +727,16 @@ let failShot = async () => {};
   await page.getByLabel('Player cameras').scrollIntoViewIfNeeded();
   await shot('cameras');
   for (const [name, selector] of [['cam-grid', '.camwall .cam iframe'], ['ingame', '.player-cams .cam iframe']]) {
-    if (name === 'ingame') await fetch(`http://127.0.0.1:5399/control/action`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify({ match: code, name: 'cams.set', args: { layout: 'ingame' } }) });
+    if (name === 'ingame') await fetch(`http://127.0.0.1:${ENGINE_PORT}/control/action`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify({ match: code, name: 'cams.set', args: { layout: 'ingame' } }) });
     const overlay = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    await overlay.goto(`http://127.0.0.1:5399/overlays/${name === 'ingame' ? 'ingame' : 'cam-grid'}.html?match=${code}&screen=1`);
+    await overlay.goto(`http://127.0.0.1:${ENGINE_PORT}/overlays/${name === 'ingame' ? 'ingame' : 'cam-grid'}.html?match=${code}&screen=1`);
     await overlay.waitForSelector(selector, { state: 'attached' });
     const srcs = await overlay.$$eval(selector, (f) => f.map((x) => x.src));
     if (srcs.length !== 3 || !srcs.every((u) => u.startsWith('https://vdo.ninja/?view=') && u.includes('noaudio'))) throw new Error(`${name}: expected 3 camera views, got ${JSON.stringify(srcs)}`);
     // A camera reporting in through VDO.Ninja's iframe API turns its window live and reaches the engine.
     await overlay.evaluate((sel) => { const f = document.querySelector(sel); window.dispatchEvent(new MessageEvent('message', { data: { action: 'view-connection', value: true }, source: f.contentWindow })); }, selector);
     await overlay.waitForTimeout(400);
-    const status = await (await fetch('http://127.0.0.1:5399/control/status', { headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef' } })).json();
+    const status = await (await fetch(`http://127.0.0.1:${ENGINE_PORT}/control/status`, { headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef' } })).json();
     const cams = status.rooms.find((r) => r.match === code.toUpperCase()).cams;
     if (cams.flat().filter(Boolean).length !== 1) throw new Error(`${name}: one camera should report connected, got ${JSON.stringify(cams)}`);
     if (name === 'cam-grid') { await overlay.locator('.camwall-title').waitFor({ state: 'visible' }); await overlay.waitForTimeout(1500); }
@@ -846,7 +855,7 @@ let failShot = async () => {};
   if ((await detected.innerText()).includes('Juno')) throw new Error('a player name was shown before pairing');
   await shot('devices-detected');
   // The match starts: the observer's game lists its ten players and the PC pairs with its seat by itself.
-  await fetch(`http://127.0.0.1:5399/api/${roomCode}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(board) });
+  await fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${roomCode}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(board) });
   await page.locator('.seat.live').filter({ hasText: 'JUNO' }).or(page.locator('.seat.live').filter({ hasText: 'Juno' })).first().waitFor();
   await page.getByText(/Player PCs · 1 of 10 checked in/).waitFor();
   await page.locator('.seat').filter({ hasText: 'JUNO-PC' }).waitFor();
