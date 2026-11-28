@@ -1,12 +1,21 @@
 # Esportra Air — product direction
 
-Agreed 10 November 2026 in product discovery. This document replaces the earlier build log. Earlier handoffs remain in `docs/audits/` and in git history for reference only. They do not describe the direction.
+Agreed 10 November 2026 in product discovery; brought up to date on 28 November 2026 (PUBG MOBILE, positioning, parked work, decisions R11–R20). This document replaces the earlier build log. Earlier handoffs remain in `docs/audits/` and in git history for reference only. They do not describe the direction.
 
 ## Purpose
 
 Esportra Air connects tournament operations to broadcast production. Esportra tournament data and live game data go in. Broadcast-ready graphics come out. OBS or vMix stays in charge of the show.
 
 Air is not a switcher. It never composites, encodes, streams, records or switches scenes.
+
+## Positioning (28 November 2026)
+
+The chain is: **game data (Valorant through GEP, PUBG MOBILE through PCOB) → Esportra Air → browser sources in OBS or vMix.** PCOB is PUBG MOBILE's PC observer client and its official PC OB API (3.0.0). Air does the heavy lifting (teams, run sheet, standings, stats, HUD, graphics) and adds its own scenes and browser sources to OBS, or its pages to vMix.
+
+- **Big organisers design their own graphics.** Air is still their data hub: run sheet, confirmed results and standings, MVP and stats.
+- **Air's own graphics are ready-made** for community and low-budget organisers.
+- **The live HUD is the differentiator for everyone**, because organisers cannot easily make it themselves. It is offered as templates (Pro Rail, Broadcast Grid, Strip for battle royale) that can be restyled with the event's brand.
+- There is no data feed, no vMix title feed and no Google Sheet (dropped 28 Nov). The chain ends at browser sources.
 
 ## Who it is for
 
@@ -18,7 +27,7 @@ One product, three deployment shapes:
 | Small crew | Observer PC and production PC, on the same network or in different locations |
 | Studio | Air as the data and graphics source inside an existing OBS/vMix workflow |
 
-Studios with their own in-house graphics teams are out of scope.
+Studios with their own in-house graphics teams are out of scope as a graphics customer; they can still use Air's data and the live HUD.
 
 ## Decisions of 11 November 2026 (supersede the rows below where they conflict)
 
@@ -35,25 +44,41 @@ Studios with their own in-house graphics teams are out of scope.
 | R8 | **VCT-style graphics (13 Nov).** The scorebug is built around the game's own round timer (we never cover it; the spike countdown fills the window only while the game blanks its timer), coloured by side. Every full-screen graphic that VCT shows over a live shot gets an over-the-game version; each Rundown row picks Full screen or Over the game. Colours are the event's own; no Riot or Champions marks. |
 | R9 | **Graphics templates (13 Nov).** Producers make their own looks in Graphics › Templates: a style editor on Air's graphics (move, scale, layer, hide, opacity, fill, text, font, border, corners, depth, fixed words, entrance), with undo/redo, snapping, Save as copy and export/import. Data stays wired; a template only sets inline styles on listed parts, never code. Each event has a brand kit (Primary = event colour, Secondary, Panel, Text, Attack, Defence) that every graphic and template reads. The Rundown only picks a look per row (built-in or template); the HUD row picks a HUD template, which also lines up the scorebug's timer window. |
 | R10 | **Templates everywhere (13 Nov).** Templates also cover Starting soon / Break / Ending, the Break frame and the Desk, picked on their Rundown rows (Break's look also chooses classic or frame). The editor shows moments on demand (Sample: pause, banner, scoreboard, poll…) and any backdrop, including a screenshot that stays on the PC. HUD parts play their entrance on air when they appear. Built-in looks are listed to start from; the pack window lists each graphic's looks. |
+| R11 | **PUBG MOBILE is in (26 Nov).** It is a lobby game: many teams, several games per day, kept as a lobby beside matches. Free Fire uses the same lobby model with typed results. Valorant stays as it is. Graphics: the Hot Drop look, battle royale HUD and full screens. |
+| R12 | **Live data from PCOB (24 Nov).** Air reads the observer PC's PC OB API (PCOB) on the local network only, after the consent tick. Rule: **verified PCOB data only, assume nothing.** PUBG: BATTLEGROUNDS (PC) is out until official documentation exists. |
+| R13 | **No open question may break a broadcast (28 Nov).** PCOB cannot be recorded before the first licensed show, so each of the nine open questions has a safe handling, tested with a fake PCOB (`test/pcob-variants.test.ts`). The recorder (consent, local only) stays for the first licensed show; `docs/games/pcob-first-show.md` is the one-page note. |
+| R14 | **Run sheet and match states (27 Nov).** A lobby has days; each match is armed, live, finishing, provisional, then confirmed by the producer (or void). The game only writes into the armed match. Remake and End match are the producer's buttons; edits after confirm need a reason; adjustments are recorded with a reason; Close day gives the day summary. Live checkpoints every 2 s let Air resume after a restart. |
+| R15 | **Data safety (27 Nov).** Durable saves with automatic copies, a journal of every result and run sheet action per event, event files (`.airevent`) to move or restore an event, and an optional auto-backup folder. A damaged save is never replaced silently by defaults. |
+| R16 | **Preparation without typing (28 Nov).** Import teams and players from CSV, TSV or pasted rows (not .xlsx). The PUBG MOBILE Character ID (UID) identifies a player. A format generator fills the days and matches, a readiness list says what is missing, and a roster check in Live pairs PCOB's players with the lobby's. |
+| R17 | **Use a stage from Esportra, read only (28 Nov).** Air reads a battle royale stage (groups, teams, schedule, points table) from Esportra and follows it. **Results, adjustments and status stay in Air**; nothing is sent back. Backend: esportra-backend PR #12 (not merged yet). |
+| R18 | **OBS and vMix (28 Nov).** For a lobby Air builds OBS scenes (Gameplay, Full screen, Break) with the same names as a match. For vMix it uses only functions its official Web API documents: rename an input, navigate a browser input, reload it. The producer adds each browser input once. **Air never switches, cuts or overlays anything in vMix**, as with OBS. |
+| R19 | **Graphics on the local network (28 Nov).** A switch (off by default) lets OBS or vMix on another PC load Air's pages. The engine then listens on the network but allows only reading graphics from private-network addresses; control, game data and every write stay on this PC. |
+| R20 | **HUD templates and Day standings (28 Nov).** The battle royale in-game HUD has three ready-made layouts (Pro Rail, Broadcast Grid, Strip), each restylable with the event's brand. Day N standings is a full-screen graphic built from official confirmed numbers, with an optional PROVISIONAL mark; Close day can put it on air. |
 
 The rework plan and its stages are in `/root/.claude/plans` for this session and summarised in the status table below.
 
 **`docs/SPEC.md` (approved 11 Nov) is the full product specification**: product model (event, talent, sponsors, cameras), the producer's journey, screens, Live, look and feel, language, reliability and game modules. Where this file and the spec differ, the spec wins.
 
-## Focus and parked work (14 November 2026)
+## Focus and parked work (updated 28 November 2026)
 
-The work now is the core: finish it, polish it, test it and fix its bugs, with Valorant as the only game. Everything below is parked. Raise it again only when the core is done.
+The work now is two games done properly: Valorant (a match) and PUBG MOBILE (a lobby with a run sheet). Everything below is parked. Raise it again only when the core is done and tested at a real show.
 
 | Parked | What it would be |
 |---|---|
-| Results to Esportra | Map results sent for the organiser's review (backend: `/api/air/broadcast/packages/{id}/result-proposals` already exists) |
-| Sponsor proof of play | Time each sponsor was really on air, with a report (backend package events already accept sponsor timing) |
-| Other games | CS2 through GSI, PUBG Mobile's live data API, other stat tools, each as a game module |
-| Your own elements in templates | Built in a lighter form (14 Nov): Your graphics, a finished design from Photoshop with data boxes from verified sources. Still parked: layered PSD import, repeating lists, conditions, drawing tools |
-| Remote and roles | Browser control on the LAN with roles; the Esportra relay for remote crew and observers |
+| Results, adjustments and status to Esportra | Air sends confirmed results to Esportra for review (backend: `/api/air/broadcast/packages/{id}/result-proposals` exists for Valorant maps). The stage read is read only. |
+| Career records | Player and team records kept across events |
+| Google Sheet sync and data feed | Dropped 28 Nov: the chain ends at browser sources, with no sheet and no vMix titles |
+| Valorant Insights stories | Stories from the Valorant match data |
+| Remote relay and roles | Browser control on the LAN with roles; the Esportra relay for remote crew and observers |
+| Sponsor proof of play | Time each sponsor was really on air, with a report |
 | Template packs | One file with templates, a brand kit and assets; packs shared in an Esportra organisation |
+| Languages, several stages | Graphics in other languages; one Air per stage sharing an event |
+| PUBG: BATTLEGROUNDS (PC) | Until official documentation exists. PCOB means PUBG MOBILE's PC observer client only. |
+| Free Fire live data | There is no official API; results are typed |
+| Other games | CS2 through GSI, other stat tools, each as a game module |
+| Your own elements in templates | Built in a lighter form (14 Nov): Your graphics. Still parked: layered PSD import, repeating lists, conditions, drawing tools |
 | Deep live stats on Esportra | Kill-by-kill match stats from Air shown on Esportra, HLTV-style |
-| Languages, several stages, pitch kit, licences | Graphics in other languages; one Air per stage sharing an event; a branded demo; licence status in Settings |
+| Pitch kit, licences | A branded demo; licence status in Settings |
 
 ## Product decisions
 
@@ -64,7 +89,7 @@ The work now is the core: finish it, polish it, test it and fix its bugs, with V
 | Website | The Esportra website has no Air pages. Air talks to the Esportra backend directly, and all broadcast setup lives in Air. |
 | Live role | During play the producer watches health and has four manual actions with hotkeys: pause/timeout panel, caster strap, sponsor read, score/name correction. Everything else runs from data. |
 | Results | One-way in v1 (Esportra → Air). Reporting results back is a later stage. |
-| Games | Valorant only in v1, built as a game module so another title can be added. |
+| Games | Valorant (a match) and PUBG MOBILE (a lobby, from 26 Nov), each a game module behind the same seam; Free Fire is typed only. Other titles are shown as coming. |
 | Customisation | Curated graphics package, tournament brand, each screen and HUD element on/off, and layout adjustments (move/resize HUD elements, reorder/rename screens). |
 | Transport | **Local** (default): one PC or same-network PCs; game data never leaves the local network. **Remote**: observer and producer in different places; the game feed travels through an Esportra relay and the producer's Air draws the HUD with an adjustable delay. Remote mode has its own consent. |
 | Other PCs | **Esportra Air is standalone production only.** Capture on observer and player PCs is a separate app, Esportra Player (see `docs/PLAYER-CLIENT.md`), that connects to Air with a join code. Air's capture-only mode stays until the Player app has the observer role, then is removed. |
@@ -146,6 +171,14 @@ Outside the build: Overwolf app approval (developer account exists, app not yet 
 | HUD overlays | `esportra-valorant-hud/` | Unchanged. |
 | Legacy app | removed | The old Electron app (`src/`), its tests, the Overwolf capture child (`esportra-valorant-hud/capture/`, replaced by `apps/desktop/src/main/gep.ts` and `ingest.ts`), root `package.json` and `electron-builder.yml`, and six legacy smoke scripts in `tools/` were removed in Stage 4. Git history keeps them. The Esportra website has no Air pages (decision, 10 Nov); removing any that still exist there is a separate change in the website repo. |
 | Windows build | `.github/workflows/air-windows.yml` | Tests, engine build and installer packaging on a Windows runner. Not yet run. |
+
+| PUBG MOBILE live data (24–28 Nov) | `apps/desktop/src/{shared/pcob.ts,main/br-live.ts,main/pcob-recorder.ts}` | Reads PCOB (PUBG MOBILE's PC observer client, official PC OB API 3.0.0) with consent, local network only, verified fields only. Nine open questions handled safely and tested with a fake PCOB; recorder for the first licensed show. Detail in `CLAUDE.md`. |
+| Battle royale show (20–28 Nov) | `core/br.js`, `apps/desktop/src/main/{br-lobbies,br-run,br-autopilot,br-graphics}.ts` | Lobbies, the run sheet (days, armed matches, provisional and confirm, remake, adjustments, checkpoints and resume), lobby Rundown and autopilot, full screens, the live HUD with three templates (Pro Rail, Broadcast Grid, Strip) and Day standings. Detail in `CLAUDE.md`. |
+| Data safety (27 Nov) | `apps/desktop/src/main/{store,store-backups,event-journal,event-files}.ts` | Durable saves, automatic copies, an event journal, event files and an auto-backup folder. |
+| Preparation (28 Nov) | `apps/desktop/src/{shared,main}/{sheet-import,br-format,br-readiness}`, `renderer/components/br-prep/` | CSV import, UIDs, format generator, readiness list, roster check. |
+| Esportra stage read (28 Nov) | `apps/desktop/src/main/esportra-stages.ts` | Reads and follows a stage, read only. Needs esportra-backend PR #12. |
+| OBS lobby scenes, vMix, local network (28 Nov) | `scene-plan.ts`, `main/vmix.ts`, engine `lan.rs` | Scenes for a lobby; vMix pairing with three documented functions; a switch for other PCs to load the graphics. |
+| Broadcast walk (28 Nov) | `apps/desktop/dev/br-broadcast-walk.cjs` | A PUBG MOBILE show from install to day 2 on the dev host with a stand-in PCOB. Not a real PCOB, OBS or vMix. |
 
 ### Stage 1 exit check (needs a Windows PC with Overwolf, Valorant and OBS)
 
