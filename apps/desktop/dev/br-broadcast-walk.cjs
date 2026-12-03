@@ -124,7 +124,7 @@ async function toEvent(p) {
   await p.locator('button.show-card').first().click();
   await p.getByRole('group', { name: 'Show steps' }).waitFor();
 }
-const MORE = { 'Run sheet': 'Run sheet', Format: 'Format and scoring', Results: 'Results', Rundown: 'Rundown', Insights: 'Insights' };
+const MORE = { 'Run sheet': 'Run sheet', Format: 'Format and scoring', Results: 'Results', Rundown: 'Rundown', Insights: 'Insights', 'Event files': 'Event files', 'Esportra stage': 'Esportra stage' };
 async function openLobby(p, tab) {
   // Wherever Air is: the first show's lobby, on `tab` (a More menu item of the Show screen).
   await toEvent(p);
@@ -203,8 +203,13 @@ step(2, 'Add the teams from a list', async (c) => {
   await shotIn(p, 2, 'quick-team');
   snap = await S.call('snapshot');
   const quick = snap.library.teams.find((t) => t.name === 'Walk Quick');
+  // 3 Dec: Quick team from a lobby's Teams card joins that lobby; take it out of the lobby, then out of the library.
+  const lobby = snap.lobbies.find((x) => x.title === 'Group A');
+  ok(lobby.teams.some((t) => t.teamId === quick.id), 'a Quick team made on the lobby joins the lobby');
+  await S.call('lobbyTeams', [lobby.id, lobby.teams.filter((t) => t.teamId !== quick.id).map((t) => t.teamId)]);
   for (const q of snap.library.players.filter((x) => x.teamId === quick.id)) await S.call('removePlayer', [q.id]);
   await S.call('removeTeam', [quick.id]);
+  await until(async () => (await S.call('snapshot')).lobbies.find((x) => x.title === 'Group A').teams.length === 16, 'the lobby back to 16 teams');
 });
 
 
@@ -262,30 +267,34 @@ step(4, 'HUD template, OBS scenes, vMix pages', async (c) => {
   await p.waitForTimeout(1500);
   await shotIn(p, 4, 'hud-library-grid');
   await p.keyboard.press('Escape');
-  // Live › Sources · OBS: Add Air's scenes (the dev host's in-memory OBS).
+  // 3 Dec (S4): the Go live sheet's OBS row: pick the game picture, Set up OBS (the dev host's in-memory OBS).
   await rail(p, 'Live');
-  await p.getByRole('button', { name: /Sources · OBS/ }).click();
-  await p.getByRole('switch', { name: 'Add Air’s scenes to OBS' }).click();
-  const scenes = await until(async () => { const st = await (await fetch(`${S.H}/dev/state`)).json(); return ['ESPORTRA · Gameplay', 'ESPORTRA · Full screen', 'ESPORTRA · Break'].every((n) => st.obsScenes.includes(n)) ? st.obsScenes : null; }, 'Air’s three scenes in OBS');
-  ok(!scenes.some((n) => /Replay|Desk/.test(n)), 'no Replay or Desk scene for a lobby: ' + scenes.join(', '));
+  await p.locator('.golive-cta').click();
+  const sheet = p.getByRole('dialog', { name: 'Go live' });
+  await sheet.getByLabel('Game picture').selectOption('Game Capture');
+  await sheet.getByRole('button', { name: 'Set up OBS' }).click();
+  await sheet.getByText('3 scenes ready').waitFor();
+  const scenes = (await (await fetch(`${S.H}/dev/state`)).json()).obsScenes;
+  ok(['ESPORTRA · Live', 'ESPORTRA · Full screen', 'ESPORTRA · Break'].every((n) => scenes.includes(n)), 'the three Standard scenes are in OBS: ' + scenes.join(', '));
+  ok(!scenes.some((n) => /Gameplay|Replay|Desk|Game feed/.test(n)), 'no Gameplay, Replay, Desk or Game feed scene: ' + scenes.join(', '));
   let snap = await S.call('snapshot');
-  await until(async () => (await S.call('snapshot')).obs.installed, 'OBS installed flag');
-  ok(snap.obs.missingScenes.length === 0 || (await S.call('snapshot')).obs.missingScenes.length === 0, 'no scene missing in OBS');
-  await p.getByText(/In OBS: ESPORTRA/).waitFor();
-  // The pages in OBS point at this lobby's room on the engine.
-  const obsPages = (await S.call('snapshot')).vmix.pages;
-  ok(obsPages.length >= 3 && obsPages.every((x) => x.url.includes(`:${S.E}/`) && x.url.includes(`match=${l.code}`)), 'pages follow this lobby: ' + JSON.stringify(obsPages.map((x) => x.url)));
+  ok(snap.obs.installed && snap.obs.missingScenes.length === 0 && snap.obs.capture.state === 'ready', 'OBS installed with the game picture picked');
+  await shotIn(p, 4, 'go-live-obs');
+  // The pages in OBS and vMix point at this lobby's room on the engine: HUD, over the game, full screen, Break.
+  const obsPages = snap.vmix.pages;
+  ok(obsPages.length === 4 && obsPages.every((x) => x.url.includes(`:${S.E}/`) && x.url.includes(`match=${l.code}`)), 'pages follow this lobby: ' + JSON.stringify(obsPages.map((x) => x.url)));
+  await sheet.getByRole('button', { name: 'Use vMix' }).click();
   // vMix: the stand-in's Web API, one Web Browser input per page, paired from the dropdowns.
   const v = await S.dev('vmix', 'do=start');
   for (let i = 3; i <= obsPages.length; i++) await S.dev('vmix', `do=add&title=Browser ${i}`);
   const browserKeys = (await S.dev('vmix', 'do=list')).inputs.filter((x) => x.type === 'Browser').map((x) => x.key);
   ok(browserKeys.length >= obsPages.length, 'a Web Browser input for each page in vMix');
-  await p.getByLabel('vMix address').fill(`127.0.0.1:${v.port}`);
-  await p.getByRole('button', { name: 'Connect', exact: true }).click();
-  await p.getByText(/Connected to vMix/).waitFor();
+  await sheet.getByLabel('vMix address').fill(`127.0.0.1:${v.port}`);
+  await sheet.getByRole('button', { name: 'Connect', exact: true }).click();
+  await sheet.getByText('Connected').first().waitFor();
   for (let i = 0; i < obsPages.length; i++) {
     const pg = obsPages[i];
-    await p.getByLabel(`vMix input for ${pg.label}`).selectOption({ value: browserKeys[i] });
+    await sheet.getByLabel(`vMix input for ${pg.label}`).selectOption({ value: browserKeys[i] });
   }
   const paired = await until(async () => { const v2 = (await S.call('snapshot')).vmix; return v2.pages.every((x) => x.status === 'paired') ? v2 : null; }, 'every page paired in vMix');
   const st = await S.dev('vmix', 'do=list');
@@ -508,8 +517,8 @@ async function closeDay(c, dayNo, label) {
 }
 async function saveEventFile(c, label) {
   const p = c.page;
-  await openEvent(p);
-  await p.getByRole('button', { name: /Event file/ }).click();
+  await openLobby(p, 'Event files'); // 3 Dec: More › Event files
+  await p.getByRole('button', { name: /^Event file/ }).click();
   await p.getByRole('menuitem', { name: /Save event file/ }).click();
   const m = p.getByRole('dialog', { name: 'Event file saved' });
   await m.waitFor({ timeout: 20000 });
@@ -652,9 +661,10 @@ step(9, 'Second fresh profile: open the event file, restore check, day 2 matches
   await shotIn(p, 9, 'restore-check');
   await rc.getByRole('button', { name: /^Restore|Add/ }).click();
   await p.getByRole('button', { name: 'Open Air Showcase Cup' }).waitFor({ timeout: 20000 });
-  const notice = await p.getByText(/is on this PC/).count();
+  // 3 Dec: the restored event is a card on Shows, with how far it was played.
+  const notice = await p.getByText('4 of 6 played').count();
   await shotIn(p, 9, 'restored-events');
-  ok(notice > 0, 'after the restore Events says the event is on this PC');
+  ok(notice > 0, 'after the restore Shows has the event, 4 of 6 played');
   const snap = await S.call('snapshot');
   const l = snap.lobbies[0];
   ok(l && l.teams.length === 16 && l.games.filter((g) => g.state === 'confirmed').length === 4, 'restored: 16 teams, 4 confirmed matches');
@@ -714,10 +724,13 @@ step(10, 'The same through "Use a stage from Esportra": Start day 1 and one conf
   const creds = JSON.parse(fs.readFileSync(path.join(OUT, `host-${hostPort + 2}.log`), 'utf8').split('\n').filter((x) => x.startsWith('{"esportra"')).pop());
   const p = c.page = await air(S.H);
   await firstRun(p, creds);
-  await p.getByLabel('New event name').fill('Spring Cup');
-  await p.getByRole('button', { name: 'New event', exact: true }).click();
-  await p.getByRole('button', { name: 'Open Spring Cup' }).click();
-  await p.getByRole('tab', { name: 'Lobbies' }).click();
+  // 3 Dec: New show makes Group A; remove it so the show starts with the start cards, then use the stage.
+  await p.getByRole('button', { name: 'New show' }).first().click();
+  await p.getByRole('dialog', { name: 'New show' }).getByRole('radio', { name: /PUBG MOBILE/ }).click();
+  await p.getByLabel('Show name').fill('Spring Cup');
+  await p.getByRole('dialog', { name: 'New show' }).getByRole('button', { name: 'Create' }).click();
+  await p.getByRole('heading', { name: 'Spring Cup' }).waitFor();
+  for (const l0 of (await S.call('snapshot')).lobbies) await S.call('lobbyDelete', [l0.id]);
   await p.getByRole('button', { name: 'Pick a stage from Esportra' }).click();
   await p.locator('.pp-opt[aria-pressed]').first().click();
   await p.getByRole('heading', { name: /Spring Clash · Qualifiers/ }).waitFor();
@@ -737,12 +750,12 @@ step(10, 'The same through "Use a stage from Esportra": Start day 1 and one conf
   ok(lob.days.length === 2 && lob.days.every((d) => d.matchIds.length === 3), 'two days of three matches from the schedule: ' + JSON.stringify(lob.days.map((d) => d.matchIds.length)));
   await shotIn(p, 10, 'esportra-used');
   // Format and readiness (no UIDs come from Esportra: Teams and players says so and asks for them).
-  await p.getByRole('button', { name: '← Spring Cup' }).click();
-  await p.getByRole('tab', { name: 'Lobbies' }).click();
-  await p.locator('.li', { hasText: 'Group A' }).getByRole('button', { name: 'Open' }).click();
-  await p.getByRole('tab', { name: 'Format' }).click();
+  await p.getByRole('button', { name: /^← Shows|Shows$/ }).first().click();
+  await p.locator('button.show-card', { hasText: 'Spring Cup' }).click();
+  await p.getByRole('group', { name: 'Show steps' }).waitFor();
+  await openLobby(p, 'Format');
   await shotIn(p, 10, 'esportra-format');
-  await p.getByRole('tab', { name: /^Teams/ }).click();
+  { const tc = p.getByRole('group', { name: 'Show steps' }).getByRole('button', { name: /Teams/ }); if ((await tc.getAttribute('aria-expanded')) !== 'true') await tc.click(); }
   await p.getByText(/Needs you · \d+/).waitFor();
   await shotIn(p, 10, 'esportra-readiness');
   // Group A on the graphics.

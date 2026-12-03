@@ -109,7 +109,7 @@ function Cameras({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {
             );
           })}
         </div>
-        <p className="faint t-xs">The first two people with a camera fill the desk’s two windows when you go live. Someone without a camera shows their photo.</p>
+        <p className="faint t-xs">Air does not add a desk scene or camera sources to OBS: put your talent cameras in your own scenes.</p>
       </section>
       <CamerasPanel s={s} run={run} />
     </div>

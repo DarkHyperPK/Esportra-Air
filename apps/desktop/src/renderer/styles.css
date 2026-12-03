@@ -1812,7 +1812,7 @@ button.show-card.on-air { border-color: var(--edge-rose); background: var(--wash
 .mx-vlist small { grid-column: 1 / -1; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .mx-vlist .vrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; border: 1px solid var(--hair-strong); border-radius: 9px; font-size: 13px; font-weight: 600; min-width: 0; }
 .mx-vlist .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.mx-more { border: 1px solid var(--hair-strong); border-radius: var(--r-lg); background: var(--surface); padding: 0 18px; max-width: 760px; }
+.mx-more { border: 1px solid var(--hair-strong); border-radius: var(--r-lg); background: var(--surface); padding: 0 18px; max-width: 760px; margin: 0 auto; }
 .mx-more .mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--hair); }
 .mx-more .mrow:first-child { border-top: 0; }
 .mx-more .mrow.col { grid-template-columns: 1fr; gap: 10px; }

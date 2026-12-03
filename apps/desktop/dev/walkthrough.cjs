@@ -55,7 +55,11 @@ let failShot = async () => {};
   page.on('console', (m) => m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|status of 400|status of 404/.test(m.text()) && errors.push(m.text()));
   let n = 0;
   const shot = async (name) => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, `${String(++n).padStart(2, '0')}-${name}.png`) }); };
-  const rail = (name) => page.locator('nav.rail').getByRole('button', { name: name === 'Events' ? 'Shows' : name === 'HUD library' ? 'Graphics' : name }).click();
+  // 3 Dec: five menu items; HUD library and Graphics studio are two tabs of Graphics.
+  const rail = async (name) => {
+    await page.locator('nav.rail').getByRole('button', { name: name === 'Events' ? 'Shows' : name === 'HUD library' || name === 'Graphics studio' ? 'Graphics' : name }).click();
+    if (name === 'HUD library' || name === 'Graphics studio') await page.getByRole('tablist', { name: 'Graphics' }).getByRole('tab', { name }).click();
+  };
   // 3 Dec: a show is one screen of four cards; Teams, Setup, Connect and Go live open in place, the rest is under More.
   const onShow = async () => {
     if (await page.getByRole('group', { name: 'Show steps' }).count()) return;
@@ -323,12 +327,21 @@ let failShot = async () => {};
   await page.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' });
   await rail('Settings');
   await page.getByRole('heading', { name: 'Settings' }).waitFor();
-  await step('OBS');
-  await btn('Add all to OBS');
-  await page.getByRole('button', { name: 'Rebuild scenes', exact: true }).waitFor();
-  await page.getByLabel('Use an existing OBS source for Game feed').selectOption('Game Capture');
-  await page.getByText('Game Capture').first().waitFor();
+  // 3 Dec (S4): OBS is set up in the Go live sheet: pick the game picture, then Set up OBS (three scenes).
+  await rail('Shows');
+  await page.locator('button.show-card').first().click();
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await page.locator('.golive-cta').click();
+  const obsSheet = page.getByRole('dialog', { name: 'Go live' });
+  await obsSheet.getByText('Pick your game picture').waitFor();
+  await obsSheet.getByLabel('Game picture').selectOption('Game Capture');
+  await obsSheet.getByRole('button', { name: 'Set up OBS' }).click();
+  await obsSheet.getByText('3 scenes ready').waitFor();
   await shot('scenes');
+  await page.keyboard.press('Escape');
+  { const sc = (await call('snapshot')).obs;
+    if (sc.scenes.map((x) => x.key).join() !== 'live,fullscreen,break' || !sc.scenes.every((x) => x.inObs)) throw new Error('Set up OBS did not make the three scenes');
+    if (sc.capture.state !== 'ready') throw new Error('the game picture pick was not kept'); }
 
   // OBS opens each browser source once
   const snap = await call('snapshot');
@@ -342,8 +355,8 @@ let failShot = async () => {};
   await page.waitForTimeout(2500);
 
   await step('OBS');
-  await page.getByRole('heading', { name: 'Browser sources' }).scrollIntoViewIfNeeded();
-  await page.getByText(/\d of \d connected/).first().waitFor();
+  await page.getByRole('button', { name: 'Rebuild', exact: true }).waitFor();
+  await page.getByText('Pages for vMix').scrollIntoViewIfNeeded();
   await shot('outputs');
 
   // Go live (build step 5): My show to OBS, game data only with the consent tick, autopilot off for
@@ -366,7 +379,7 @@ let failShot = async () => {};
   // 3 Dec: one Go live sheet from the top bar. Nothing starts by itself: Allow game data is off until ticked.
   await cta.click();
   const golive = page.getByRole('dialog', { name: 'Go live' });
-  await golive.getByRole('button', { name: 'Rebuild' }).waitFor(); // Air's scenes were added in the OBS step above; before that this row is the Add switch
+  await golive.getByText('3 scenes ready').waitFor(); // Air's scenes were set up in the OBS step above
   await golive.getByRole('switch', { name: 'Autopilot', checked: false }).waitFor(); // off until switched on
   await golive.getByRole('switch', { name: 'Allow game data', checked: false }).waitFor(); // consent is never pre-ticked
   if ((await call('snapshot')).feed.state !== 'off') throw new Error('opening the Go live sheet started game data');
@@ -445,12 +458,9 @@ let failShot = async () => {};
   await page.locator('.next-card').getByText('Match intro', { exact: true }).waitFor();
   await shot('autopilot-armed');
   await page.keyboard.press(' ');           // Space takes the waiting step: the intro goes up full screen
-  // The ticked pre-show screens follow on Take: the veto, then agent select, then back to the game.
-  await page.waitForFunction(() => /Map veto/.test(document.querySelector('.next-card')?.textContent ?? ''));
-  await page.keyboard.press(' ');
-  await page.waitForFunction(() => /Agent select/.test(document.querySelector('.next-card')?.textContent ?? ''));
-  await page.keyboard.press(' ');
-  await page.waitForFunction(() => /Map 1 · Back to the game/.test(document.querySelector('.next-card')?.textContent ?? ''));
+  // 3 Dec: the show template applied above is Results only, so there is no veto or agent select row: after the intro the show goes back to the game.
+  // Back to the game is Now, with Halftime Next.
+  await page.waitForFunction(() => /Now\s*Map 1 · Back to the game/.test(document.body.innerText.replace(/\n+/g, ' ')) || /Map 1 · Back to the game/.test(document.querySelector('.next-card')?.textContent ?? ''));
   await page.waitForTimeout(2500);
   await shot('autopilot-intro-on-air');
   await post([{ feature: 'match_info', key: 'round_phase', data: 'shopping' }]);
@@ -480,11 +490,15 @@ let failShot = async () => {};
   const section = (name) => page.getByRole('region', { name, exact: true });
   await btn('Use a starting template');
   await page.getByRole('menuitem', { name: /Results only/ }).click();
-  await section('Between maps').getByText(/^When I press Take/).first().waitFor();
+  await section('Between maps').getByText('Take', { exact: true }).first().waitFor();
   await btn('Use a starting template');
   await page.getByRole('menuitem', { name: /Standard show/ }).click();
   // Browser source per row (17 Nov): Map result's source follows Air's Take, in the row's look.
+  // 3 Dec: a row's details (chevron) hold Edit rule, Move, Browser source and Remove.
+  await page.getByRole('button', { name: 'Details for Back to the game' }).click();
   if (await page.getByRole('button', { name: 'Browser source for Back to the game' }).count()) throw new Error('a row without its own graphic has no browser source');
+  await page.getByRole('button', { name: 'Details for Back to the game' }).click();
+  await page.getByRole('button', { name: 'Details for Map result' }).first().click();
   await page.getByRole('button', { name: 'Browser source for Map result' }).first().click();
   { const url = await page.getByRole('textbox', { name: 'Follows Air address' }).first().inputValue(); if (!/\/o\/[0-9a-f-]{36}\?only=map-result&style=(full|band)$/.test(url)) throw new Error('Map result has its own browser source: ' + url); }
   await page.getByRole('group', { name: 'Browser source' }).getByRole('button', { name: 'Copy' }).first().click();
@@ -492,7 +506,7 @@ let failShot = async () => {};
   { const st = await (await fetch(`${HOST}/dev/state`)).json(); if (!/only=map-result/.test(st.clipboard ?? '')) throw new Error('the address is on the clipboard: ' + st.clipboard); }
   await shot('rundown-browser-source');
   await page.getByRole('button', { name: 'Browser source for Map result' }).first().click();
-  await section('Between maps').getByText(/^By itself when the map ends/).waitFor();
+  await section('Between maps').locator('.rd-trigger[title^="By itself when the map ends"]').first().waitFor();
   // Graphics › Templates: a look of our own for Map result over the game (approved mock, 13 Nov).
   await rail('Graphics studio');
   await page.getByRole('tab', { name: /Looks/ }).click();
@@ -628,9 +642,9 @@ let failShot = async () => {};
   await preDrawer.waitFor({ state: 'detached' });
   if ((await call('snapshot')).rundown.find((r) => r.show === 'holding')?.style !== 'band') throw new Error('Break did not take the frame');
   await page.getByText('Look of Starting soon, Break and Ending').click();
-  await page.getByText(/The two windows show what you put in ESPORTRA · Break window 1 and 2/).waitFor();
+  await page.getByText(/The two see-through windows show whatever you put behind ESPORTRA · Break/).waitFor();
   await page.getByRole('radiogroup', { name: /Look of Starting soon/ }).getByRole('radio', { name: /Default classic/ }).click();
-  await page.getByText(/The two windows show what you put/).waitFor({ state: 'detached' });
+  await page.getByText(/The two see-through windows show/).waitFor({ state: 'detached' });
   if ((await call('snapshot')).rundown.find((r) => r.show === 'holding')?.style !== 'full') throw new Error('Break did not go back to classic');
   await section('Pre-show').getByRole('button', { name: /^Details for Starting soon/ }).click();
   await section('Pre-show').getByRole('button', { name: /^Remove Starting soon/ }).click();
@@ -640,11 +654,12 @@ let failShot = async () => {};
   await section('Post-show').getByText('In OBS', { exact: true }).waitFor({ state: 'detached' });
   await step('Overview');
   // A played match keeps the teams it was played with; Reopen makes it follow Teams/Players again.
-  await btn('Mark as finished');
-  await page.getByText(/It keeps the teams and players it was played with/).waitFor();
+  // 3 Dec: the item switcher in the Show header says finished (the old note moved with the redesign); the match keeps its teams.
+  await more('Mark this match as finished');
+  await page.locator('option', { hasText: '· finished' }).first().waitFor({ state: 'attached' });
   await shot('match-finished');
-  await btn('Reopen');
-  await page.getByText(/It keeps the teams and players it was played with/).waitFor({ state: 'detached' });
+  await more('Reopen this match');
+  await page.locator('option', { hasText: '· finished' }).first().waitFor({ state: 'detached' });
 
   // Player cameras (S5): make links, copy one, 10-up; the overlay pages show the streams and report connection.
   await step('Player PCs and cameras');
@@ -690,8 +705,8 @@ let failShot = async () => {};
   await step('Rundown');
   await page.getByRole('region', { name: 'Pre-show', exact: true }).waitFor();
   await shot('my-show');
-  await btn('← Community Cup');
-  await page.getByRole('tab', { name: 'Branding' }).click();
+  // 3 Dec: the event's identity and brand kit are More › Branding on the Show screen.
+  await more('Branding');
   await page.getByLabel('Name', { exact: true }).fill('Community Cup Finals');
   await btn('Save', { exact: true });
   await page.getByRole('heading', { name: 'Community Cup Finals' }).waitFor();
@@ -703,9 +718,7 @@ let failShot = async () => {};
   await btn('Save kit');
   await page.getByRole('button', { name: 'Save kit', disabled: true }).waitFor();
   { const ev = (await call('snapshot')).events.find((e) => e.name === 'Community Cup Finals'); if (ev?.brand?.atk !== '#e8452c') throw new Error('the kit was not saved: ' + JSON.stringify(ev?.brand)); }
-  await page.getByRole('tab', { name: 'Matches' }).click();
-  await page.locator('.ev-match').first().getByRole('button', { name: 'Open' }).click();
-  await page.locator('.crumbs').filter({ hasText: /Community Cup Finals\s*\/\s*Night Owls vs Crimson Five/ }).waitFor();
+  await page.getByRole('heading', { name: 'Community Cup Finals' }).waitFor();
   await shot('match-event');
 
   // Esportra (Stage 2): sign in against the stand-in backend, pick a scheduled match.
@@ -730,8 +743,7 @@ let failShot = async () => {};
   await shot('sync-signed-in');
   // Esportra's tournament shows in Events until one of its matches is opened.
   await rail('Events');
-  await btn('← Events');
-  await page.locator('.ev-card').filter({ hasText: 'Esportra tournament' }).first().click();
+  await page.getByRole('button', { name: 'Open Community Cup', exact: true }).click();
   const paper = page.locator('.ev-match').filter({ hasText: 'Vanguard Esports' }).first();
   await paper.waitFor();
   await shot('matches-with-esportra');
@@ -745,21 +757,29 @@ let failShot = async () => {};
   await callWith("stopCapture");
   for (let i = 0; i < 50 && (await call('snapshot')).gameLocked; i++) await page.waitForTimeout(200);
   await paper.getByRole('button', { name: 'Open' }).click();
-  await page.locator('.tl-name').filter({ hasText: 'Vanguard Esports' }).first().waitFor();
-  await page.locator('[title^="Signed in as"]').first().waitFor(); // the Esportra chip in Ready
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await card('Teams');
+  await page.getByText('Vanguard Esports').first().waitFor();
+  await page.locator('.topbar').getByText('Signed in').first().waitFor(); // the Esportra chip in the top bar
   await shot('readiness-esportra');
-  // Deleting asks first; an event with no match goes at once.
+  // 3 Dec: deleting a show asks first (More › Delete show). A new show is made, deleted, and the Esportra match is opened again.
   await rail('Events');
-  await btn('← Events');
-  await page.getByLabel('New event name').fill('Scratch event');
-  await btn('New event');
-  await page.locator('.ev-card').filter({ hasText: 'Scratch event' }).click();
-  await btn('Delete event');
-  await page.getByRole('group', { name: 'Delete Scratch event?' }).waitFor();
+  await page.getByRole('button', { name: 'New show' }).first().click();
+  await page.getByRole('dialog', { name: 'New show' }).waitFor();
+  await page.getByLabel('Show name').fill('Scratch show');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('heading', { name: 'Scratch show' }).waitFor();
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete show' }).click();
+  await page.getByRole('group', { name: 'Delete this show?' }).waitFor();
   await shot('delete-event-confirm');
-  await page.getByRole('group', { name: 'Delete Scratch event?' }).getByRole('button', { name: 'Delete' }).click();
-  await page.locator('.ev-card').filter({ hasText: 'Scratch event' }).waitFor({ state: 'detached' });
+  await page.getByRole('group', { name: 'Delete this show?' }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('heading', { name: 'Shows', exact: true }).waitFor();
+  await page.locator('button.show-card').filter({ hasText: 'Scratch show' }).waitFor({ state: 'detached' });
   await shot('events');
+  await page.getByRole('button', { name: 'Open Community Cup', exact: true }).click();
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await page.locator('select').filter({ hasText: 'Vanguard' }).first().selectOption({ label: await page.locator('option', { hasText: 'Vanguard' }).first().innerText() }).catch(() => {});
 
   // Observer and player PCs (Stage 3): allow joining, then act as the capture-only PC against ourselves.
   await step('Player PCs and cameras');
@@ -837,7 +857,8 @@ let failShot = async () => {};
   await page.keyboard.press('Escape');
 
   // Help: the manual by situation, with this PC's keys; Save as PDF prints the same source.
-  await page.locator('nav.rail').getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('button', { name: 'Help and keyboard shortcuts' }).click(); // 3 Dec: Help is the top bar's ?, then Open the manual
+  await page.getByRole('button', { name: 'Open the manual' }).click();
   await page.getByRole('heading', { name: 'Running a show' }).waitFor();
   await page.getByRole('button', { name: 'When something breaks' }).click();
   await page.getByText(/A player PC drops/).waitFor();

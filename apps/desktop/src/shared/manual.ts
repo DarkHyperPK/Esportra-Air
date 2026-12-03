@@ -53,7 +53,7 @@ export const MANUAL: ManualSection[] = [
     { steps: ['Watch Next: it says which graphic comes up and when.', 'Press {key:hold} if the desk wants more time; {key:take} when ready.'] },
   ] },
   { id: 'desk', title: 'The desk', blocks: [
-    { p: 'The first two people on air with a camera appear in the desk’s two windows (ESPORTRA · Desk). Someone without a camera shows their photo. Switch to the Desk scene in OBS yourself; Air never switches scenes.' },
+    { p: 'Air does not add a desk scene or camera sources to OBS: put your talent cameras in your own scenes and switch to them yourself; Air never switches scenes.' },
     { steps: ['Show a person’s name with {key:talent}.', 'Read a sponsor with {key:sponsor}; the next sponsor comes up each time.'] },
   ] },
   { id: 'pause', title: 'Technical pause', blocks: [
