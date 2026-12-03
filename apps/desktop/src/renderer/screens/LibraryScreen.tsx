@@ -186,10 +186,10 @@ export function StudioScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
         {tab === 'theme' ? 'The colour world of a lobby’s graphics: a theme or your own colours, the background picture, the emblem and the props. Every graphic follows it.' : tab === 'own' ? 'Your own designs from Photoshop, filled with live data from the game, Esportra and Air.' : tab === 'assets' ? 'The game’s official pictures (characters, maps, vehicles, items, logos), ready to put on any graphic.' : 'Change how Air’s graphics look. A look is used wherever a show picks it; saving updates every match using it.'}
       </PageHeader>
       <div className="seg tabs-seg" role="tablist" aria-label="Graphics studio">
-        {lobbyGame && <button role="tab" aria-selected={tab === 'theme'} aria-pressed={tab === 'theme'} onClick={() => setTab('theme')}>Event theme</button>}
-        <button role="tab" aria-selected={tab === 'templates'} aria-pressed={tab === 'templates'} onClick={() => setTab('templates')}>Looks{s.templates.length ? ` · ${s.templates.length}` : ''}</button>
-        <button role="tab" aria-selected={tab === 'own'} aria-pressed={tab === 'own'} onClick={() => setTab('own')}>Your designs{s.ownGraphics.length ? ` · ${s.ownGraphics.length}` : ''}</button>
-        <button role="tab" aria-selected={tab === 'assets'} aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>Game assets</button>
+        {lobbyGame && <button role="tab" aria-selected={tab === 'theme'} onClick={() => setTab('theme')}>Event theme</button>}
+        <button role="tab" aria-selected={tab === 'templates'} onClick={() => setTab('templates')}>Looks{s.templates.length ? ` · ${s.templates.length}` : ''}</button>
+        <button role="tab" aria-selected={tab === 'own'} onClick={() => setTab('own')}>Your designs{s.ownGraphics.length ? ` · ${s.ownGraphics.length}` : ''}</button>
+        <button role="tab" aria-selected={tab === 'assets'} onClick={() => setTab('assets')}>Game assets</button>
       </div>
       {tab === 'theme' ? <BrThemeEditor s={s} run={run} /> : tab === 'own' ? <OwnTab s={s} run={run} /> : tab === 'assets' ? <GameAssets s={s} run={run} /> : <TemplatesTab s={s} />}
     </div>

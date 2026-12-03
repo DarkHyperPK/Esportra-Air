@@ -34,8 +34,8 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
         <div><h1 className="title-lg">Teams/Players</h1><p className="muted">Add them once; every match not yet finished follows your changes.</p></div>
         <div className="row-gap">
           <div className="seg" role="tablist" aria-label="Show">
-            <button role="tab" aria-selected={filter === 'teams'} aria-pressed={filter === 'teams'} onClick={() => setFilter('teams')}>Teams</button>
-            <button role="tab" aria-selected={filter === 'players'} aria-pressed={filter === 'players'} onClick={() => setFilter('players')}>Players</button>
+            <button role="tab" aria-selected={filter === 'teams'} onClick={() => setFilter('teams')}>Teams</button>
+            <button role="tab" aria-selected={filter === 'players'} onClick={() => setFilter('players')}>Players</button>
           </div>
           {byHand && <><button className="btn" onClick={add.quick}>Quick team</button><button className="btn" onClick={add.list}>Add from a list</button></>}
           {filter === 'teams' ? <button className="btn primary" onClick={() => setTeamEdit('new')}>Add team</button> : <button className="btn primary" onClick={() => setPlayerEdit({ player: null, teamId: teamChip !== 'all' && teamChip !== 'none' ? teamChip : null })}>Add player</button>}

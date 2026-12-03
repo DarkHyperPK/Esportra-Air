@@ -80,7 +80,7 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
             {lobbies.map((l) => <option key={l.id} value={l.id}>{l.title}{s.events.find((e) => e.id === l.eventId) ? ` · ${s.events.find((e) => e.id === l.eventId)!.name}` : ''}</option>)}
           </select>
           <div className="seg" role="tablist" aria-label="Preview graphic">
-            {BR_SCREENS.map((id) => <button key={id} role="tab" aria-selected={graphic === id} aria-pressed={graphic === id} onClick={() => setGraphic(id)}>{BR_SCREEN_NAME[id]}</button>)}
+            {BR_SCREENS.map((id) => <button key={id} role="tab" aria-selected={graphic === id} onClick={() => setGraphic(id)}>{BR_SCREEN_NAME[id]}</button>)}
           </div>
         </div>
         <div ref={box} className="pv bt-pv" role="img" aria-label={`Preview: ${BR_SCREEN_NAME[graphic]}`}>
@@ -137,7 +137,7 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
           <label className="row g-2 t-sm"><input type="checkbox" checked={draft.props!.crate} onChange={(e) => props({ crate: e.target.checked })} /> Airdrop crate <span className="faint t-xs">(a kit item)</span></label>
           <label className="row g-2 t-sm"><input type="checkbox" checked={draft.props!.chutes} onChange={(e) => props({ chutes: e.target.checked })} /> Parachutes</label>
           <div className="seg" role="tablist" aria-label="Props side">
-            {(['left', 'right'] as const).map((side) => <button key={side} role="tab" aria-selected={draft.props!.side === side} aria-pressed={draft.props!.side === side} onClick={() => props({ side })}>{side === 'left' ? 'Left' : 'Right'}</button>)}
+            {(['left', 'right'] as const).map((side) => <button key={side} role="tab" aria-selected={draft.props!.side === side} onClick={() => props({ side })}>{side === 'left' ? 'Left' : 'Right'}</button>)}
           </div>
           <span className="faint t-xs">Move, resize or hide a prop on one graphic in Looks (its layers).</span>
         </section>

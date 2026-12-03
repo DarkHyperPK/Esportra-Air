@@ -15,6 +15,7 @@ import { KIND_LABEL } from '../../shared/game-assets.ts';
 import { gameOf } from '../../shared/games.ts';
 import type { Run } from '../App.tsx';
 import type { HudLayout } from '../../shared/br-screens.ts';
+import { Help } from './Help.tsx';
 
 export type EditorStart = { id?: string; graphic?: string; from?: Template; returnTo?: string; layout?: HudLayout };
 
@@ -341,7 +342,7 @@ export function TemplateEditor({ s, run, start, close }: { s: Snapshot; run: Run
           <button className="btn primary small" onClick={() => void save()}>Save <span className="kbd">Ctrl S</span></button>
           <button className="btn quiet small" onClick={tryClose}>Esc · Close</button>
         </header>
-        {!isNew && s.onAirLooks.includes(draft.id) && <p className="onair-note" role="status"><b>On air now.</b> This look is on screen: saving changes what viewers see straight away. Save as copy to work on it safely.</p>}
+        {!isNew && s.onAirLooks.includes(draft.id) && <p className="onair-note" role="status"><b>On air now.</b> Saving changes what viewers see. Save as copy to work safely.</p>}
         {confirm && (
           <div className="tpl-confirm" role="alertdialog" aria-label="Confirm">
             {confirm === 'close'
@@ -397,7 +398,7 @@ export function TemplateEditor({ s, run, start, close }: { s: Snapshot; run: Run
                 })}
               </div>
             </div>
-            <p className="faint t-xs">Double-click words on the picture to replace them. Select a part and press Delete to take it off the graphic; Ctrl Z or its eye brings it back. The blue dot means you changed that part. Click the picture to select a component; double-click to go into one of its layers; right-click (or Alt-click) lists every layer under the pointer; Esc goes back up. Layers are listed front to back: drag one above or below its neighbours to change what sits in front (Ctrl ] and Ctrl [ step it). The lock stops a layer being picked on the picture.</p>
+            <p className="faint t-xs title-row">Click the picture to pick a part.<Help label="the layers" align="right">Double-click words on the picture to replace them. Select a part and press Delete to take it off the graphic; Ctrl Z or its eye brings it back. The dot means you changed that part. Click the picture to select a component; double-click to go into one of its layers; right-click (or Alt-click) lists every layer under the pointer; Esc goes back up. Layers are listed front to back: drag one above or below its neighbours to change what sits in front (Ctrl ] and Ctrl [ step it). The lock stops a layer being picked on the picture.</Help></p>
           </aside>
           <section className="tpl-mid">
             <div className="tpl-cvbar">
@@ -599,7 +600,7 @@ function Slider({ value, onChange }: { value: number; onChange: (v: number) => v
   return <span className="tpl-slider"><input type="range" min={0} max={100} value={value} aria-label="Opacity" onChange={(e) => onChange(Number(e.target.value))} /><span className="mono t-2xs">{value}%</span></span>;
 }
 function Chips({ value, options, onPick }: { value: string; options: Array<[string, string]>; onPick: (v: string) => void }) {
-  return <div className="tpl-chips" role="radiogroup">{options.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={value === v} className={`chipbtn ${value === v ? 'on' : ''}`} onClick={() => onPick(v)}>{l}</button>)}</div>;
+  return <div className="tpl-chips" role="radiogroup">{options.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={value === v} className="chipbtn" onClick={() => onPick(v)}>{l}</button>)}</div>;
 }
 /** Brand and team swatches first, then any colour. */
 function ColorPick({ s, brand, label, value, own, onPick, reset }: { s: Snapshot; brand: BrandKit; label: string; value?: ColorRef; own?: boolean; onPick: (c: ColorRef) => void; reset?: () => void }) {

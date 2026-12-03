@@ -182,7 +182,7 @@ export function GraphicDetail({ s, run, item, cycle }: { s: Snapshot; run: Run; 
             <div className="field"><span>Stats</span>
               <div className="cp-chips">{Object.keys(STAT_NAME).map((k) => {
                 const on = opts.stats.includes(k);
-                return <button key={k} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => void run(() => air.postOptions({ stats: on ? opts.stats.filter((x) => x !== k) : [...opts.stats, k] }))}>{STAT_NAME[k]}</button>;
+                return <button key={k} type="button" className="chip" aria-pressed={on} onClick={() => void run(() => air.postOptions({ stats: on ? opts.stats.filter((x) => x !== k) : [...opts.stats, k] }))}>{STAT_NAME[k]}</button>;
               })}</div>
               <span className="hint">ADR and HS% only with player PCs; a dash otherwise. Up to six.</span>
             </div>

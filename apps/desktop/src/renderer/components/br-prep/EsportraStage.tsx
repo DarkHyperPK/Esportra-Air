@@ -8,6 +8,7 @@ import type { Snapshot } from '../../../shared/api.ts';
 import { TIEBREAK_NAME, type StagePart } from '../../../shared/br.ts';
 import type { StageSummary } from '../../../shared/esportra-stage.ts';
 import { air } from '../../bridge.ts';
+import { Help } from '../Help.tsx';
 import type { Run } from '../../App.tsx';
 
 const PART_NAME: Record<StagePart, string> = { schedule: 'Schedule', roster: 'Teams', scoring: 'Points table' };
@@ -98,7 +99,7 @@ export function EsportraStage({ s, run, eventId, back, openSignIn }: { s: Snapsh
   return (
     <div className="stack" style={{ gap: 18 }}>
       <nav className="crumb-back"><button className="btn quiet small" onClick={back}>← {event?.name ?? 'Event'}</button></nav>
-      <header><h1 className="title-lg">Use a stage from Esportra</h1><p className="muted">Pick the stage you are producing. Air reads it and keeps following it. It only reads: results you save stay in Air.</p></header>
+      <header><h1 className="title-lg">Use a stage from Esportra</h1><p className="muted title-row">Pick the stage you are producing. Results stay in Air.<Help label="using a stage">Air reads the stage and keeps following it. It only reads: results you save stay in Air.</Help></p></header>
       {!ok ? (
         <section className="card body-pad stack g-2">
           {e.state === 'signed-out'
@@ -175,7 +176,7 @@ export function EsportraStage({ s, run, eventId, back, openSignIn }: { s: Snapsh
                   ))}
                   {!detail.plans.length && <p className="muted t-sm">This stage has no groups yet.</p>}
                 </section>
-                <p className="card body-pad muted t-sm"><b>Results stay in Air.</b> Using the stage copies its teams, players, lobbies, times and points table into {event?.name ?? 'the event'}; Air never sends results, adjustments or status to Esportra. After it, Air reads the stage again every minute while the event is open and updates what you have not edited.</p>
+                <p className="card body-pad muted t-sm title-row"><span><b>Results stay in Air.</b> Using the stage copies it into {event?.name ?? 'the event'}.</span><Help label="what using a stage does">Air copies the stage’s teams, players, lobbies, times and points table into {event?.name ?? 'the event'} and never sends results, adjustments or status to Esportra. After that, Air reads the stage again every minute while the event is open and updates what you have not edited.</Help></p>
               </>
             )}
             {error && detail && <div className="notice" role="alert">{error}</div>}

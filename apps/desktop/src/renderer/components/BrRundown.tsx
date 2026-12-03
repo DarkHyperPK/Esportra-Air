@@ -9,6 +9,7 @@ import { gameOf } from '../../shared/games.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { Switch } from './Editors.tsx';
+import { Help } from './Help.tsx';
 
 export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
   const show = showOf(lobby);
@@ -25,7 +26,7 @@ export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
     <div className="stack" style={{ gap: 14, maxWidth: 880 }}>
       <section className="card body-pad stack" style={{ gap: 10 }}>
         <div className="between">
-          <div><b>Autopilot</b><p className="muted t-sm">{feed ? 'Runs this Rundown from the game: the plane, the end of each match and the end of the day.' : 'Runs this Rundown when you save a match’s results, and after the last match.'}</p></div>
+          <div><span className="title-row"><b>Autopilot</b><Help label="autopilot">{feed ? 'Runs this Rundown from the game: the plane, the end of each match and the end of the day.' : 'Runs this Rundown when you save a match’s results, and after the last match.'}</Help></span><p className="muted t-sm">Runs this Rundown by itself.</p></div>
           <Switch on={show.autopilot} label="Autopilot" onChange={(on) => void run(() => air.lobbyShow(lobby.id, { autopilot: on }))} />
         </div>
         <div className="row g-2" style={{ flexWrap: 'wrap' }}>
@@ -37,12 +38,12 @@ export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
         <p className="faint t-xs">{BR_PRESET_NAME[show.startedFrom][1]}</p>
       </section>
       <section className="card">
-        <div className="card-head"><b>Rundown</b><span className="muted t-sm">Rows marked After the previous one follow the row above them.</span></div>
+        <div className="card-head"><b>Rundown</b><span className="title-row muted t-sm">One row per graphic<Help label="the Rundown" align="right">Rows marked After the previous one follow the row above them.</Help></span></div>
         <div className="scroll-x"><table className="lb-tbl br-rd">
           <thead><tr><th>On</th><th>Graphic</th><th>When</th><th>Matches</th><th>On screen</th><th /></tr></thead>
           <tbody>{rows.map((r, i) => (
             <tr key={r.id} className={`${r.when === 'after' ? 'after' : ''} ${r.enabled ? '' : 'off'}`}>
-              <td><input type="checkbox" aria-label={`Use ${BR_SCREEN_NAME[r.screen]}`} checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} /></td>
+              <td><Switch on={r.enabled} label={`Use ${BR_SCREEN_NAME[r.screen]}`} onChange={(on) => set(i, { enabled: on })} /></td>
               <td>{r.when === 'after' && <span className="faint">↳ </span>}<b>{BR_SCREEN_NAME[r.screen]}</b></td>
               <td><select className="cell" aria-label="When" value={r.when} onChange={(e) => set(i, { when: e.target.value as BrWhen })}>{whens.map((w) => <option key={w} value={w}>{BR_WHEN_NAME[w]}</option>)}</select></td>
               <td><select className="cell" aria-label="Matches" value={r.scope} onChange={(e) => set(i, { scope: e.target.value as BrScope })}>{(['every', 'between', 'last'] as BrScope[]).map((x) => <option key={x} value={x}>{BR_SCOPE_NAME[x]}</option>)}</select></td>
@@ -68,12 +69,12 @@ export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
       </section>
       {feed && (
         <section className="card body-pad stack" style={{ gap: 10 }}>
-          <div><b>Moments over the HUD</b><p className="muted t-sm">From the game, one at a time, six seconds each. They need Game data.</p></div>
+          <div><span className="title-row"><b>Moments over the HUD</b><Help label="moments">From the game, one at a time, six seconds each. They need Game data.</Help></span></div>
           <div className="br-moments">
             {BR_MOMENTS.map((k) => (
-              <label key={k} className="br-mo" title={BR_MOMENT_WHAT[k]}><input type="checkbox" checked={show.moments[k]} onChange={(e) => void run(() => air.lobbyShow(lobby.id, { moments: { [k]: e.target.checked } }))} /><span><b>{BR_MOMENT_NAME[k]}</b><small className="faint">{BR_MOMENT_WHAT[k]}</small></span></label>
+              <div key={k} className="br-mo" title={BR_MOMENT_WHAT[k]}><Switch on={show.moments[k]} label={BR_MOMENT_NAME[k]} onChange={(on) => void run(() => air.lobbyShow(lobby.id, { moments: { [k]: on } }))} /><span><b>{BR_MOMENT_NAME[k]}</b><small className="faint">{BR_MOMENT_WHAT[k]}</small></span></div>
             ))}
-            <label className="br-mo"><input type="checkbox" checked={show.ltf} onChange={(e) => void run(() => air.lobbyShow(lobby.id, { ltf: e.target.checked }))} /><span><b>Live top fraggers</b><small className="faint">A band with the three players with the most eliminations, on while the match runs.</small></span></label>
+            <div className="br-mo" title="A band with the three players with the most eliminations, on while the match runs."><Switch on={show.ltf} label="Live top fraggers" onChange={(on) => void run(() => air.lobbyShow(lobby.id, { ltf: on }))} /><span><b>Live top fraggers</b><small className="faint">Top three by eliminations</small></span></div>
           </div>
         </section>
       )}

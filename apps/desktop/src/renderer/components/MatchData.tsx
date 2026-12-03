@@ -10,6 +10,7 @@ import {
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { Seg } from './Editors.tsx';
+import { Help } from './Help.tsx';
 import { Preview, overlayUrl } from './Preview.tsx';
 import { VetoPanel } from './veto/VetoPanel.tsx';
 
@@ -32,7 +33,7 @@ export function MatchData({ s, run, openFix }: { s: Snapshot; run: Run; openFix:
         <button className="btn quiet small" onClick={openFix}>Open Fix data</button>
       </div>
       <div className="seg tabs-seg" role="tablist" aria-label="Match data">
-        {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>)}
+        {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
       </div>
       {tab === 'veto' && <VetoTab key={m.id} s={s} run={run} md={s.matchData} />}
       {tab === 'players' && <PlayersTab key={m.id} s={s} run={run} />}
@@ -85,8 +86,8 @@ export function VetoTab({ s, run, md }: { s: Snapshot; run: Run; md: MatchData }
               <b>Format and map pool</b>
               <Seg label="Best of" disabled={locked} value={String(m.bestOf) as '1' | '3' | '5'} options={[['1', 'BO1'], ['3', 'BO3'], ['5', 'BO5']]} onChange={(v) => { const bo = Number(v) as 1 | 3 | 5; if (bo === m.bestOf) return; if (md.veto.length) setPendingBo(bo); else void run(() => air.updateMatch(m.id, { bestOf: bo })); }} />
             </div>
-            {locked && <p className="faint t-xs body-pad" style={{ paddingTop: 0 }}>Best of is locked while game data or a test round runs. Stop them in Live to change it.</p>}
-            {!locked && m.kind === 'esportra' && <p className="faint t-xs body-pad" style={{ paddingTop: 0 }}>Best of comes from Esportra. A change here lasts until Esportra changes the match.</p>}
+            {locked && <p className="faint t-xs body-pad" style={{ paddingTop: 0 }}>Best of is locked while game data or a test round runs.</p>}
+            {!locked && m.kind === 'esportra' && <p className="faint t-xs body-pad" style={{ paddingTop: 0 }}>Best of follows Esportra; your change lasts until Esportra changes it.</p>}
             {pendingBo && (
               <div className="body-pad row-gap" role="alertdialog" aria-label="Change best of" style={{ paddingTop: 0 }}>
                 <span className="t-sm">Best of {pendingBo} has a different veto order, so the veto entered so far is cleared.</span>
@@ -151,18 +152,17 @@ function PlayersTab({ s, run }: { s: Snapshot; run: Run }) {
   return (
     <section className="card">
       <div className="card-head">
-        <span><b>Player stats</b><br /><span className="faint t-xs">Shown on Player profile before this match has numbers of its own · kept in Teams/Players</span></span>
+        <span><span className="title-row"><b>Player stats</b><Help label="player stats">Each player’s record before this match (from their season or an earlier stage), for the Player profile graphic. Empty numbers show a dash on air; after a map, the match’s own numbers take over. Each row saves when you leave it. Kept in Teams/Players.</Help></span><span className="faint t-xs">Shown on Player profile before the match has numbers</span></span>
         <Seg label="Team" value={side} options={[['0', m.teams[0].name], ['1', m.teams[1].name]]} onChange={setSide} />
       </div>
       <div className="body-pad" style={{ paddingTop: 0, overflowX: 'auto' }}>
-        {!used && <p className="notice t-sm" style={{ marginBottom: 10 }}>Player profile is not in this match’s Rundown, so these numbers are not shown on air. Add it in the Rundown step (Between maps or Pre-show) to use them. Filling them in is optional.</p>}
+        {!used && <p className="notice t-sm" style={{ marginBottom: 10 }}>Player profile is not in this match’s Rundown, so these are not on air. Add it in the Rundown step.</p>}
         {lineup.length ? (
           <table className="seg-table md-prep">
             <thead><tr><th>Player</th><th>Maps</th><th>Rating</th><th>KPR</th><th>ACS</th><th>HS%</th><th>Clutches</th><th>Quote</th></tr></thead>
             <tbody>{lineup.map((p) => <PrepRow key={p.id} s={s} run={run} name={p.name} libraryId={p.libraryId} />)}</tbody>
           </table>
         ) : <p className="muted t-sm">No lineup yet. Pick who plays in Teams/Players.</p>}
-        <p className="faint t-xs" style={{ marginTop: 10 }}>Each player’s record before this match (from their season or an earlier stage), for the Player profile graphic. Empty numbers show a dash on air; after a map, the match’s own numbers take over. Each row saves when you leave it.</p>
       </div>
     </section>
   );
@@ -199,7 +199,7 @@ export function EventTab({ s, run }: { s: Snapshot; run: Run }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <p className="muted t-sm" style={{ flex: '1 1 360px' }}>These belong to {event?.name ?? 'the event'}, so every match of the event shows them.{m.source ? ' Esportra fills the standings and bracket from the tournament every 2 minutes; a part Esportra has nothing for keeps what you typed.' : ''}</p>
+        <p className="muted t-sm title-row" style={{ flex: '1 1 360px' }}>Shared by every match of {event?.name ?? 'the event'}.{m.source && <Help label="event data">Esportra fills the standings and bracket from the tournament every 2 minutes; a part Esportra has nothing for keeps what you typed.</Help>}</p>
         <span className="row-gap">
           {m.source && <button className="btn quiet small" onClick={() => void run(() => air.esportraBracketRefresh())}>Refresh from Esportra</button>}
           {dirty && <button className="btn quiet small" onClick={() => setEv(saved)}>Undo changes</button>}
@@ -351,7 +351,7 @@ export function ShowTab({ s, run, md }: { s: Snapshot; run: Run; md: MatchData }
             <label className="field"><span>Countdown · minutes</span><input inputMode="numeric" value={show.minutes} disabled={!!show.target} onChange={(e) => setShow({ ...show, minutes: Math.min(240, Number(e.target.value.replace(/[^0-9]/g, '')) || 0) })} /></label>
             <label className="field"><span>Or count down to a time</span><input type="time" value={clock(show.target)} onChange={(e) => setShow({ ...show, target: e.target.value ? atTime(e.target.value) : 0 })} /><span className="hint">Leave empty to count the minutes from when it shows.</span></label>
           </div>
-          <p className="faint t-xs">Auto: Starting soon before map 1, Break between maps, Ending once the series is won. To change the words on these screens, make a look in Graphics studio and pick it on the row in the Rundown.</p>
+          <p className="faint t-xs title-row">Auto: Starting soon, Break, Ending.<Help label="these screens">Starting soon comes before map 1, Break between maps, Ending once the series is won. To change the words on these screens, make a look in Graphics studio and pick it on the row in the Rundown.</Help></p>
           <div className="row-gap" style={{ justifyContent: 'flex-end' }}>
             {dirty && <button className="btn quiet small" onClick={() => setShow(md.show)}>Undo changes</button>}
             <button className="btn primary small" disabled={!dirty} onClick={() => void run(() => air.matchDataSave({ ...md, show }))}>Save · on air</button>

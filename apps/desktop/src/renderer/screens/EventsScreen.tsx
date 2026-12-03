@@ -146,7 +146,7 @@ function EventList({ s, run, openSignIn, tournaments, remoteCount, open }: Pick<
 function MatchLine({ s, m, label, done }: { s: PageProps['s']; m: Match; label: string; done?: boolean }) {
   return (
     <span className={`ev-next ${done ? 'done' : ''}`}>
-      <span className="cap" style={{ letterSpacing: '0.08em' }}>{label}</span>
+      <span className="cap">{label}</span>
       <span className="ev-next-teams"><TeamMark s={s} team={m.teams[0]} size={22} />{m.teams[0].name}<span className="faint t-xs">vs</span>{m.teams[1].name}<TeamMark s={s} team={m.teams[1]} size={22} /></span>
       <span className="faint t-xs mono">{done ? 'Finished' : `Bo${m.bestOf}`}</span>
     </span>

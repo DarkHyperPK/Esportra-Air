@@ -189,8 +189,8 @@ function TextStep({ s, run }: { s: Snapshot; run: Run }) {
     <div className="stack" style={{ gap: 14 }}>
       <p className="lead">What the holding screens say, and the event’s standings, ticker and bracket. Optional: skip it and fill it in later from Match data or Live’s Match drawer.</p>
       <div className="seg tabs-seg" role="tablist" aria-label="Show text and event data">
-        <button role="tab" aria-selected={tab === 'show'} aria-pressed={tab === 'show'} onClick={() => setTab('show')}>Show text</button>
-        <button role="tab" aria-selected={tab === 'event'} aria-pressed={tab === 'event'} onClick={() => setTab('event')}>Event data</button>
+        <button role="tab" aria-selected={tab === 'show'} onClick={() => setTab('show')}>Show text</button>
+        <button role="tab" aria-selected={tab === 'event'} onClick={() => setTab('event')}>Event data</button>
       </div>
       {tab === 'show' ? <ShowTab key={s.match!.id} s={s} run={run} md={s.matchData!} /> : <EventTab key={s.match!.eventId} s={s} run={run} />}
     </div>

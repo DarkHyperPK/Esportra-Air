@@ -64,7 +64,7 @@ export function ScreenPicker({ s, picked, onPick, point, onPoint, theme, onTheme
       <div className="pick-head">
         <span className="faint t-sm">Start from</span>
         <div className="row-gap" role="group" aria-label="Start from">
-          {START_POINTS.map(([id, label]) => <button key={id} type="button" className={`pick-chip ${point === id ? 'on' : ''}`} aria-pressed={point === id} onClick={() => onPoint(id)}>{label}</button>)}
+          {START_POINTS.map(([id, label]) => <button key={id} type="button" className="pick-chip" aria-pressed={point === id} onClick={() => onPoint(id)}>{label}</button>)}
         </div>
         <span className="pick-sum"><b>{picked.length} screen{picked.length === 1 ? '' : 's'}</b> in this match · Rehearse plays them in show order</span>
       </div>
@@ -93,7 +93,7 @@ export function ScreenPicker({ s, picked, onPick, point, onPoint, theme, onTheme
                     <div className="seg pick-look" role="radiogroup" aria-label={`${x.title}: look`}>
                       {([['full', 'Full screen'], ['band', 'Overlay bar']] as const).map(([v, label]) => {
                         const sel = (v === 'band') === bands.includes(x.id);
-                        return <button key={v} type="button" role="radio" aria-checked={sel} aria-pressed={sel} onClick={() => onBands(v === 'band' ? [...new Set([...bands, x.id])] : bands.filter((b) => b !== x.id))}>{label}</button>;
+                        return <button key={v} type="button" role="radio" aria-checked={sel} onClick={() => onBands(v === 'band' ? [...new Set([...bands, x.id])] : bands.filter((b) => b !== x.id))}>{label}</button>;
                       })}
                     </div>
                   )}
@@ -104,7 +104,7 @@ export function ScreenPicker({ s, picked, onPick, point, onPoint, theme, onTheme
               <div className="pick-style">
                 <span className="muted t-sm">Banner style</span>
                 <div className="seg" role="radiogroup" aria-label="Banner style">
-                  {BANNER_THEMES.map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} aria-pressed={theme === t} onClick={() => onTheme(t)}>{THEME_LABEL[t] ?? t}</button>)}
+                  {BANNER_THEMES.map((t) => <button key={t} type="button" role="radio" aria-checked={theme === t} onClick={() => onTheme(t)}>{THEME_LABEL[t] ?? t}</button>)}
                 </div>
                 <span className="faint t-xs">Ace, clutch and round-win banners. Each HUD part has its own switch in the Rundown.</span>
               </div>

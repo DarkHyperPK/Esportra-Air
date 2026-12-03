@@ -14,6 +14,8 @@ import { LookPicker } from './LookPicker.tsx';
 import { TemplateThumb } from '../screens/LibraryScreen.tsx';
 import { ScreenRule, holdText, mapText, onScreenText } from './ScreenRule.tsx';
 import { CopySourceButton, CopySourcePanel } from './CopySource.tsx';
+import { Switch } from './Editors.tsx';
+import { Help } from './Help.tsx';
 import { browserSource } from '../../shared/browser-source.ts';
 
 /** The parts of the in-game HUD the producer can switch (the HUD's own `show` flags). */
@@ -40,6 +42,21 @@ function comesUp(r: RundownRow): string {
   return parts.filter(Boolean).join(' · ');
 }
 
+/** The trigger as one short chip; the full sentence is its tooltip (`comesUp`). */
+function triggerChip(r: RundownRow): string {
+  if (r.show === HUD_ROW) return 'Always on';
+  if (!takesItself(r.show)) return 'In OBS';
+  return r.trigger === 'manual' ? 'Take' : r.trigger === 'delay' ? 'After previous' : WHEN_LABEL[r.trigger];
+}
+
+/** The small line under a row's name: map, time on screen, cut or stinger, hold. */
+function rowMeta(r: RundownRow): string {
+  if (r.show === HUD_ROW) return 'Over the game';
+  if (!takesItself(r.show)) return 'Switch in OBS';
+  const hold = r.trigger === 'manual' ? '' : holdText(r);
+  return [r.map === 'every' ? '' : mapText(r.map), r.show ? onScreenText(r.forSeconds) : '', r.transition === 'stinger' ? 'Stinger' : 'Cut', hold === 'No hold' ? '' : hold].filter(Boolean).join(' · ');
+}
+
 /** Line the scorebug up with the game's own timer, match its plate, and pick the pause style. */
 /** The in-game HUD's look (a HUD template) and the pause style. The timer window is part of a HUD template. */
 function HudLook({ s, run, row }: { s: Snapshot; run: Run; row: RundownRow }) {
@@ -49,7 +66,7 @@ function HudLook({ s, run, row }: { s: Snapshot; run: Run; row: RundownRow }) {
       <summary className="muted t-sm">Look of the HUD, banners and the pause</summary>
       <div className="stack" style={{ gap: 10, marginTop: 10 }}>
         <LookPicker s={s} screen={HUD_ROW} label="Look of the in-game HUD" value={{ style: 'full', ...(row.template ? { template: row.template } : {}) }} onPick={(l) => void run(() => air.rundownSave({ ...row, template: l.template }))} />
-        <span className="faint t-xs">A HUD template restyles the scorebug, player cards, killfeed and the rest together, and lines the scorebug's window up with the game's timer.</span>
+        <span className="row-gap faint t-xs">One look for the whole HUD<Help label="HUD looks">A HUD template restyles the scorebug, player cards, killfeed and the rest together, and lines the scorebug's window up with the game's timer.</Help></span>
         {s.match && (
           <div className="hud-adjust-body">
             <span className="t-sm">Banner style</span>
@@ -74,6 +91,8 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
   const [editing, setEditing] = useState<RundownRow | null>(null);
   const [template, setTemplate] = useState(false);
   const [source, setSource] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [big, setBig] = useState<{ title: string; src: string } | null>(null);
   const rows = s.rundown;
   const locked = s.autopilot.enabled;
   const title = (id: string) => s.setup.screens.find((x) => x.id === id)?.title ?? id;
@@ -81,7 +100,7 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="between">
-        <div><h2 className="title-md">Rundown</h2><p className="muted t-sm">The screens of your show, in your order. Only what is here goes to OBS.</p></div>
+        <div><div className="title-row"><h2 className="title-md">Rundown</h2><Help label="the Rundown"><b>Take</b> waits in Next on Live. <b>By itself</b> comes up on its own after a short hold you can stop. Economy, round recap and kill callouts are part of the in-game HUD and come up by themselves. Only what is here goes to OBS.</Help></div><p className="muted t-sm">Your screens, in show order.</p></div>
         <span className="row-gap" style={{ position: 'relative' }}>
           <button className="btn quiet small" disabled={locked} aria-expanded={template} onClick={() => setTemplate(!template)}>Use a starting template</button>
           {template && (
@@ -104,25 +123,35 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
             {list.map((r, i) => {
               const name = rowTitle(r.show, r.section, title);
               const ov = overlay(r.show);
+              const tpl = r.template ? s.templates.find((x) => x.id === r.template) : undefined;
+              const src = ov && r.show ? screenUrl(s, r.show, lookOverlay(r.show, ov, r.style)) : null;
+              const expanded = open === r.id;
               return (
-                <div key={r.id} className={`rd-row ${r.enabled ? '' : 'off'}`}>
-                  <span className="rd-move">
-                    <button className="btn quiet small" disabled={locked || i === 0} aria-label={`Move ${name} up`} onClick={() => void run(() => air.rundownMove(r.id, -1))}>↑</button>
-                    <button className="btn quiet small" disabled={locked || i === list.length - 1} aria-label={`Move ${name} down`} onClick={() => void run(() => air.rundownMove(r.id, 1))}>↓</button>
-                  </span>
-                  <span className="rd-thumb">{r.template && s.templates.some((t) => t.id === r.template) ? <TemplateThumb s={s} graphic={s.templates.find((t) => t.id === r.template)!.graphic} template={s.templates.find((t) => t.id === r.template)!} label={name} /> : ov && r.show ? <StillPreview key={`${r.show}:${r.style ?? 'full'}`} src={screenUrl(s, r.show, lookOverlay(r.show, ov, r.style))} label={name} stamp={stillKey(s)} /> : <span className="sr-thumb">GAME</span>}</span>
-                  <span className="rd-name"><b>{name}</b><span className="muted t-sm">{comesUp(r)}</span></span>
-                  <span className="row-gap">
-                    {takesItself(r.show) && <button className="btn quiet small" disabled={locked} onClick={() => setEditing(r)} aria-label={`Edit ${name}`}>Edit</button>}
-                    {browserSource(s.engine.port ?? 0, s.setup.screens, r) && <CopySourceButton open={source === r.id} toggle={() => setSource(source === r.id ? null : r.id)} name={name} />}
-                    <button className="btn quiet small" disabled={locked} onClick={() => void run(() => air.rundownRemove(r.id))} aria-label={`Remove ${name}`}>Remove</button>
-                  </span>
+                <div key={r.id} className={`rd-row ${r.enabled ? '' : 'off'} ${expanded ? 'open' : ''}`}>
+                  {src ? (
+                    <button type="button" className="rd-thumb" aria-label={`Preview ${name}`} title="Open the preview" onClick={() => setBig({ title: name, src })}>
+                      {tpl ? <TemplateThumb s={s} graphic={tpl.graphic} template={tpl} label={name} /> : <StillPreview key={`${r.show}:${r.style ?? 'full'}`} src={src} label={name} stamp={stillKey(s)} />}
+                    </button>
+                  ) : <span className="rd-thumb">{tpl ? <TemplateThumb s={s} graphic={tpl.graphic} template={tpl} label={name} /> : <span className="sr-thumb">GAME</span>}</span>}
+                  <span className="rd-name"><b>{name}</b><span className="faint t-xs">{rowMeta(r)}</span></span>
+                  <span className="tag rd-trigger" title={comesUp(r)}>{triggerChip(r)}</span>
+                  <Switch on={r.enabled} label={`Use ${name}`} disabled={locked} onChange={(on) => void run(() => air.rundownEnable(r.id, on))} />
+                  <button type="button" className="rd-more" aria-expanded={expanded} aria-label={`Details for ${name}`} title="Edit, move or remove" onClick={() => setOpen(expanded ? null : r.id)}><i aria-hidden="true" /></button>
+                  {expanded && (
+                    <div className="rd-actions">
+                      {takesItself(r.show) && <button className="btn quiet small" disabled={locked} onClick={() => setEditing(r)} aria-label={`Edit ${name}`}>Edit rule</button>}
+                      <button className="btn quiet small" disabled={locked || i === 0} aria-label={`Move ${name} up`} onClick={() => void run(() => air.rundownMove(r.id, -1))}>Move up</button>
+                      <button className="btn quiet small" disabled={locked || i === list.length - 1} aria-label={`Move ${name} down`} onClick={() => void run(() => air.rundownMove(r.id, 1))}>Move down</button>
+                      {browserSource(s.engine.port ?? 0, s.setup.screens, r) && <CopySourceButton open={source === r.id} toggle={() => setSource(source === r.id ? null : r.id)} name={name} />}
+                      <button className="btn quiet small" disabled={locked} onClick={() => void run(() => air.rundownRemove(r.id))} aria-label={`Remove ${name}`}>Remove</button>
+                    </div>
+                  )}
                   {source === r.id && <CopySourcePanel s={s} row={r} />}
                   {r.show === HUD_ROW && (
                     <div className="hud-parts" role="group" aria-label="Parts of the in-game HUD">
                       {HUD_PARTS.map(([key, label]) => {
                         const on = s.setup.hud[key] !== false;
-                        return <button key={key} type="button" aria-pressed={on} className="rb-chip" onClick={() => void run(() => air.updateSetup({ hud: { ...s.setup.hud, [key]: !on } }))}>{on ? '✓ ' : ''}{label}</button>;
+                        return <button key={key} type="button" aria-pressed={on} className="rb-chip" onClick={() => void run(() => air.updateSetup({ hud: { ...s.setup.hud, [key]: !on } }))}>{label}</button>;
                       })}
                     </div>
                   )}
@@ -142,7 +171,15 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
           </section>
         );
       })}
-      <p className="faint t-xs">“When I press Take” waits in Next on Live. “By itself” comes up on its own after a short hold you can stop. Economy, round recap and kill callouts are part of the in-game HUD and come up by themselves.</p>
+      {big && (
+        <div className="pick-big" role="dialog" aria-label={`Preview: ${big.title}`} onClick={() => setBig(null)}>
+          <div className="pick-big-in" onClick={(e) => e.stopPropagation()}>
+            <div className="between"><b>{big.title}</b><button type="button" className="btn quiet small" onClick={() => setBig(null)}>Close</button></div>
+            <Preview src={big.src} label={big.title} />
+            <span className="faint t-sm">Sample data, with this match’s teams once it exists.</span>
+          </div>
+        </div>
+      )}
       {(adding || editing) && <ScreenRule s={s} run={run} row={editing} section={adding ?? undefined} close={() => { setAdding(null); setEditing(null); }} />}
     </div>
   );

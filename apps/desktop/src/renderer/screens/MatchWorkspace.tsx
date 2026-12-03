@@ -15,6 +15,7 @@ import { ObsConnection } from './SettingsScreen.tsx';
 import { NextFive } from '../components/Autopilot.tsx';
 import { Rundown } from '../components/Rundown.tsx';
 import { EditorDrawer, PlayerEditor, Switch, cameraText } from '../components/Editors.tsx';
+import { Help } from '../components/Help.tsx';
 import { LibPlayerEditor, LibTeamEditor } from '../components/TeamEditors.tsx';
 import { TeamFields, imageUrl } from '../components/MatchEditors.tsx';
 import { RehearsePanel } from '../components/Rehearse.tsx';
@@ -107,7 +108,7 @@ function Overview({ s, run, act, back }: Pick<PageProps, 's' | 'run'> & { act: (
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="between" style={{ flexWrap: 'wrap', gap: 12 }}>
-        <div style={{ flex: '1 1 420px', minWidth: 0 }}><h2 className="title-md">{ready === counted.length ? 'Ready when you are' : 'Almost ready'}</h2><p className="muted t-sm">Go live sends your graphics to OBS, starts game data with your permission, and arms autopilot if you want it. Your stream stays in OBS. Warnings never stop you.</p></div>
+        <div style={{ flex: '1 1 420px', minWidth: 0 }}><h2 className="title-md">{ready === counted.length ? 'Ready when you are' : 'Almost ready'}</h2><p className="muted t-sm title-row">Check these, then Go live.<Help label="Go live">Go live sends your graphics to OBS, starts game data with your permission, and arms autopilot if you want it. Your stream stays in OBS. Warnings never stop you.</Help></p></div>
         <span className="row-gap">
           <span className={`pill ${ready === counted.length ? 'ok' : 'warn'}`}>{ready} of {counted.length} ready</span>
           {m.finishedAt
@@ -122,7 +123,7 @@ function Overview({ s, run, act, back }: Pick<PageProps, 's' | 'run'> & { act: (
           ) : <button className="btn quiet small danger" onClick={() => setSure(true)}>Delete match</button>}
         </span>
       </div>
-      {m.finishedAt && <div className="notice info" role="status">Finished {new Date(m.finishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. It keeps the teams and players it was played with; changes in Teams/Players no longer reach it. Reopen to follow them again.</div>}
+      {m.finishedAt && <div className="notice info" role="status">Finished {new Date(m.finishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}. It keeps the teams and players it was played with. Reopen to follow Teams/Players again.</div>}
       {/* Grouped by what each check needs from you: what needs you leads, what is ready shrinks to chips. */}
       <div className="stack" style={{ gap: 12 }} aria-label="Readiness checks">
         {needs.length > 0 && <CheckCard tone={needs.some((c) => c.health === 'bad') ? 'bad' : 'warn'} title={`Needs you · ${needs.length}`} checks={needs} act={act} />}

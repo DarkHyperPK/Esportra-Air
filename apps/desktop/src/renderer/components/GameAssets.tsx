@@ -25,7 +25,7 @@ export function GameAssets({ s, run }: { s: Snapshot; run: Run }) {
   return (
     <div className="stack" style={{ gap: 18 }}>
       {s.packs.length > 1 && (
-        <div className="seg" role="tablist" aria-label="Game">{s.packs.map((p) => <button key={p.game} role="tab" aria-selected={p.game === game} aria-pressed={p.game === game} onClick={() => setGame(p.game)}>{GAME_NAME[p.game] ?? p.game}</button>)}</div>
+        <div className="seg" role="tablist" aria-label="Game">{s.packs.map((p) => <button key={p.game} role="tab" aria-selected={p.game === game} onClick={() => setGame(p.game)}>{GAME_NAME[p.game] ?? p.game}</button>)}</div>
       )}
       {!pack.licensed ? <Licence s={s} run={run} game={game} pack={pack} /> : <PackState run={run} game={game} pack={pack} />}
       <details className="card ga-rules"><summary><b>{GAME_NAME[game] ?? game} kit rules</b> <span className="muted t-sm">Air keeps these for you on every graphic</span></summary><ul>{pack.rules.map((r) => <li key={r}>{r}</li>)}</ul></details>
@@ -33,8 +33,8 @@ export function GameAssets({ s, run }: { s: Snapshot; run: Run }) {
         <section className="stack" style={{ gap: 12 }}>
           <div className="row g-2" style={{ flexWrap: 'wrap' }}>
             <div className="seg" role="tablist" aria-label="Kind of picture">
-              <button role="tab" aria-selected={kind === 'all'} aria-pressed={kind === 'all'} onClick={() => setKind('all')}>All · {assets.length}</button>
-              {kinds.map((k) => <button key={k} role="tab" aria-selected={kind === k} aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]} · {assets.filter((a) => a.kind === k).length}</button>)}
+              <button role="tab" aria-selected={kind === 'all'} onClick={() => setKind('all')}>All · {assets.length}</button>
+              {kinds.map((k) => <button key={k} role="tab" aria-selected={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]} · {assets.filter((a) => a.kind === k).length}</button>)}
             </div>
             <input className="cell" type="search" placeholder="Search pictures" aria-label="Search pictures" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
           </div>

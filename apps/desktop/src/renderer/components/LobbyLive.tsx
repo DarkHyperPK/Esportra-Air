@@ -10,6 +10,7 @@ import { BR_FEED_SCREENS, BR_SCREENS, BR_SCREEN_NAME, BR_SCREEN_PHASE, BR_SCREEN
 import { BR_MOMENTS, BR_MOMENT_NAME, BR_MOMENT_WHAT, showOf, type BrMomentKind } from '../../shared/br-rundown.ts';
 import { playerTotals } from '../../shared/br-stats.ts';
 import { Switch } from './Editors.tsx';
+import { Help } from './Help.tsx';
 import { ObsScenesCheck } from './ObsScenesCheck.tsx';
 import { VmixPanel } from './VmixPanel.tsx';
 import { BrInsights } from './BrInsights.tsx';
@@ -132,7 +133,7 @@ function Detail({ s, run, l, item }: { s: Snapshot; run: Run; l: Lobby; item: It
         </div>
         <div className="body-pad stack" style={{ gap: 10 }}>
           <Preview key={`hud-${look.hud}`} src={lobbyPage(port, l.code, 'br-hud', '&screen=1')} label="HUD" />
-          <p className="faint t-sm">On whenever the HUD source is in your gameplay scene. The layout is chosen in HUD library; alive marks, knocks and live points arrive with the observer data.</p>
+          <p className="faint t-sm title-row">On whenever the HUD source is in your gameplay scene.<Help label="the in-game HUD">The layout is chosen in HUD library. Alive marks, knocks and live points arrive with the observer data.</Help></p>
           <div className="row-gap"><Copy url={lobbyPage(port, l.code, 'br-hud', '', pageHost(s.graphicsLan))} label="Copy browser source" /></div>
         </div>
       </section>
@@ -282,7 +283,7 @@ export function LobbyLive({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {
             <Composite srcs={[lobbyPage(port, l.code, 'br-hud', '&screen=1'), lobbyPage(port, l.code, 'fullscreen', '&screen=1')]} label="Graphics on air" image={null} />
             <figcaption className="mono muted"><span>What viewers see</span><span>{s.lobbyOnAir ? BR_SCREEN_NAME[s.lobbyOnAir as BrScreen] ?? 'Full screen' : 'HUD'}</span></figcaption>
           </figure>
-          <p className="faint t-sm">{s.pcob.state === 'live' ? 'Live from the observer PC: alive, knocked, eliminations and live points. The match saves itself when it ends.' : 'Connect Game data to read the observer PC. Until then the HUD shows the standings from Results.'}</p>
+          <p className="faint t-sm title-row">{s.pcob.state === 'live' ? 'Live from the observer PC.' : 'Connect Game data to read the observer PC.'}<Help label="live data" align="right">{s.pcob.state === 'live' ? 'Alive, knocked, eliminations and live points. The match saves itself when it ends.' : 'Until then the HUD shows the standings from Results.'}</Help></p>
         </aside>
       </div>}
       {results && (

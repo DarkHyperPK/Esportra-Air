@@ -267,5 +267,5 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return <div className="tpl-row"><span>{label}</span>{children}</div>;
 }
 function Chips({ value, options, onPick }: { value: string; options: Array<[string, string]>; onPick: (v: string) => void }) {
-  return <div className="tpl-chips" role="radiogroup">{options.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={value === v} className={`chipbtn ${value === v ? 'on' : ''}`} onClick={() => onPick(v)}>{l}</button>)}</div>;
+  return <div className="tpl-chips" role="radiogroup">{options.map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={value === v} className="chipbtn" onClick={() => onPick(v)}>{l}</button>)}</div>;
 }

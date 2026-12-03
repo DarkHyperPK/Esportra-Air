@@ -662,7 +662,7 @@ let failShot = async () => {};
   await shot('add-screen');
   await addDrawer.getByRole('button', { name: 'Add to rundown' }).click();
   await addDrawer.waitFor({ state: 'detached' });
-  await section('Between maps').getByText(/map 2 · 20 s/).waitFor();
+  await section('Between maps').getByText(/Map 2 · 20 s/).waitFor();
   { const snap = await call('snapshot'); const gold = snap.templates.find((x) => x.name === 'Gold result'); if (!snap.rundown.some((r) => r.show === 'map-result' && r.style === 'band' && r.template === gold.id)) throw new Error('the row did not keep its look'); }
   // Desk in Post-show is an OBS scene: no rule, Air never switches to it.
   await section('Post-show').getByRole('button', { name: 'Add screen' }).click();
@@ -671,7 +671,7 @@ let failShot = async () => {};
   await postDrawer.getByText(/is its own OBS scene/).waitFor();
   await postDrawer.getByRole('button', { name: 'Add to rundown' }).click();
   await postDrawer.waitFor({ state: 'detached' });
-  await section('Post-show').getByText(/In OBS: switch to/).waitFor();
+  await section('Post-show').getByText('In OBS', { exact: true }).waitFor();
   // The in-game HUD is one row; its parts are switches.
   const parts = page.getByRole('group', { name: 'Parts of the in-game HUD' });
   const winProb = parts.getByRole('button', { name: /Win probability/ });
@@ -701,10 +701,12 @@ let failShot = async () => {};
   await page.getByRole('radiogroup', { name: /Look of Starting soon/ }).getByRole('radio', { name: /Default classic/ }).click();
   await page.getByText(/The two windows show what you put/).waitFor({ state: 'detached' });
   if ((await call('snapshot')).rundown.find((r) => r.show === 'holding')?.style !== 'full') throw new Error('Break did not go back to classic');
+  await section('Pre-show').getByRole('button', { name: /^Details for Starting soon/ }).click();
   await section('Pre-show').getByRole('button', { name: /^Remove Starting soon/ }).click();
   await section('Pre-show').getByText('Look of Starting soon, Break and Ending').waitFor({ state: 'detached' });
+  await section('Post-show').getByRole('button', { name: 'Details for Desk' }).click();
   await section('Post-show').getByRole('button', { name: 'Remove Desk' }).click();
-  await section('Post-show').getByText(/In OBS: switch to/).waitFor({ state: 'detached' });
+  await section('Post-show').getByText('In OBS', { exact: true }).waitFor({ state: 'detached' });
   await step('Overview');
   // A played match keeps the teams it was played with; Reopen makes it follow Teams/Players again.
   await btn('Mark as finished');

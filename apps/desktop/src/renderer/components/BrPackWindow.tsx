@@ -27,8 +27,8 @@ export function BrPackWindow({ s, run, close }: { s: Snapshot; run: Run; close: 
           <span className="faint t-sm">{lobby ? lobby.title : 'No lobby chosen'}</span>
           <span className="spacer" />
           <div className="seg" role="tablist" aria-label="Window">
-            <button role="tab" aria-selected={tab === 'hud'} aria-pressed={tab === 'hud'} onClick={() => setTab('hud')}>In-game HUD</button>
-            <button role="tab" aria-selected={tab === 'screens'} aria-pressed={tab === 'screens'} onClick={() => setTab('screens')}>Full screens</button>
+            <button role="tab" aria-selected={tab === 'hud'} onClick={() => setTab('hud')}>In-game HUD</button>
+            <button role="tab" aria-selected={tab === 'screens'} onClick={() => setTab('screens')}>Full screens</button>
           </div>
           <button className="btn quiet small" onClick={close}>Esc</button>
         </header>

@@ -8,6 +8,7 @@ import type { Run } from '../App.tsx';
 import { air } from '../bridge.ts';
 import { useEscape } from './Dialogs.tsx';
 import { Cap } from './ui.tsx';
+import { Help } from './Help.tsx';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const stamp = (ms: number) => new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -43,7 +44,7 @@ export function EventFileMenu({ eventId, run }: { eventId: string; run: Run }) {
       <button className="btn" aria-haspopup="menu" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>{busy ? 'Saving…' : 'Event file ▾'}</button>
       {open && (
         <div className="menu-pop" role="menu" aria-label="Event file" style={{ width: 300 }}>
-          <button role="menuitem" onClick={() => void save()}><b>Save event file…</b><span className="muted t-xs">One file with this event, its lobbies or matches, results, teams, players and pictures. Keep it safe or open it on another PC.</span></button>
+          <button role="menuitem" onClick={() => void save()}><b>Save event file…</b><span className="muted t-xs">The whole event in one file</span></button>
         </div>
       )}
       {saved && (
@@ -127,7 +128,7 @@ export function BackupsPanel({ s, run }: { s: Snapshot; run: Run }) {
     <section className="panel" aria-label="Backups">
       <div className="head"><Cap>Backups</Cap><span className="faint t-xs">{plural(list.length, 'saved copy', 'saved copies')}</span></div>
       <div className="body-pad stack" style={{ gap: 12 }}>
-        <p className="muted t-sm">Air keeps a copy of everything it has saved at least every 30 seconds: the last 20, and one for each of the last 30 days. If Air’s data ever cannot be read, it loads the newest copy by itself.</p>
+        <p className="muted t-sm title-row">Air keeps copies of everything it saves.<Help label="backups">A copy is kept at least every 30 seconds: the last 20, and one for each of the last 30 days. If Air’s data ever cannot be read, it loads the newest copy by itself.</Help></p>
         <div className="lst" style={{ maxHeight: 280, overflow: 'auto' }}>
           {list.map((b, i) => (
             <div key={b.name} className="li between">
@@ -146,7 +147,7 @@ export function BackupsPanel({ s, run }: { s: Snapshot; run: Run }) {
         {s.gameLocked && <p className="faint t-xs">Game data or a test is running, so backups cannot be restored now.</p>}
         <div className="stack" style={{ gap: 8 }}>
           <b>Auto-backup folder</b>
-          <p className="muted t-sm">After each change, Air writes the event you are working in to this folder as an event file, a few seconds later. Choose a folder on another drive or in a synced folder (OneDrive, Dropbox) to be safe if this PC fails. Nothing is sent anywhere else.</p>
+          <p className="muted t-sm title-row">The event you work in is saved here after each change.<Help label="the auto-backup folder">Air writes the event as an event file a few seconds after each change. Choose a folder on another drive or in a synced folder (OneDrive, Dropbox) to be safe if this PC fails. Nothing is sent anywhere else.</Help></p>
           {auto.folder ? (
             <div className="between">
               <span><span className="mono t-sm" style={{ wordBreak: 'break-all' }}>{auto.folder}</span>

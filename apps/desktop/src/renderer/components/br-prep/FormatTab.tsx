@@ -47,7 +47,7 @@ export function FormatTab({ s, run, lobby, goTeams }: { s: Snapshot; run: Run; l
                 <button className="btn primary small" disabled={!title.trim()}>Copy</button><button type="button" className="btn quiet small" onClick={() => setCopying(false)}>Cancel</button></form>}
         </div>
         <div className="rb-chips" role="tablist" aria-label="Days">
-          {days.map((d) => <button key={d.id} role="tab" type="button" className="rb-chip" aria-selected={d.id === day.id} aria-pressed={d.id === day.id} onClick={() => setDayId(d.id)}>{d.title} · {d.matchIds.length}</button>)}
+          {days.map((d) => <button key={d.id} role="tab" type="button" className="rb-chip" aria-selected={d.id === day.id} onClick={() => setDayId(d.id)}>{d.title} · {d.matchIds.length}</button>)}
           <button type="button" className="rb-chip" onClick={() => void run(async () => { await air.lobbyDayAdd(lobby.id, {}); })}>+ Day</button>
         </div>
         <div className="row g-2" style={{ flexWrap: 'wrap' }}>
