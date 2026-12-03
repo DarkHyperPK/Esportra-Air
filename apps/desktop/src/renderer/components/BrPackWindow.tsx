@@ -8,7 +8,9 @@ import { BUILTIN_BR_HUD, DEFAULT_BRAND, type BrandKit } from '../../shared/templ
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
-import { Preview, StillPreview } from './Preview.tsx';
+import { StillPreview } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
+import { stageBrand } from '../../shared/hud-stage.ts';
 import { openTemplateEditor, templatePreviewUrl } from './TemplateEditor.tsx';
 
 const LIST: Array<[string, string]> = BR_SCREENS.map((id): [string, string] => [id, BR_SCREEN_NAME[id]]);
@@ -32,7 +34,7 @@ export function BrPackWindow({ s, run, close }: { s: Snapshot; run: Run; close: 
           </div>
           <button className="btn quiet small" onClick={close}>Esc</button>
         </header>
-        {tab === 'hud' ? <HudTemplates s={s} run={run} lobby={lobby} /> : <FullScreens s={s} lobby={lobby} />}
+        {tab === 'hud' ? <HudTemplates s={s} run={run} lobby={lobby} /> : <FullScreens s={s} run={run} lobby={lobby} />}
       </div>
     </div>
   );
@@ -56,7 +58,6 @@ function HudTemplates({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapsho
   const cards: PickCard[] = [...BUILTIN_BR_HUD.map((b) => ({ key: b.id, name: b.name, line: b.line, layout: b.layout, templateId: null, builtin: true })), ...mine];
   const inUse = (c: PickCard) => (c.templateId ? currentTemplate === c.templateId : !currentTemplate && currentLayout === c.layout);
   const [pick, setPick] = useState<string>(() => (cards.find(inUse) ?? cards[0]!).key);
-  const [moment, setMoment] = useState<'elim' | 'none'>('elim');
   const card = cards.find((c) => c.key === pick) ?? cards[0]!;
   const { ev, kit, logo, hasBrand } = eventBrand(s, lobby);
   const brandQ: Record<string, string> = hasBrand ? { brand: JSON.stringify({ primary: kit.primary, panel: kit.panel }), ...(logo ? { emblem: logo } : {}) } : {};
@@ -84,13 +85,13 @@ function HudTemplates({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapsho
       </div>
       <div className="hx-right">
         <div className="hx-prev-head">
-          <div><span className="cap">Preview · {hasBrand ? 'your brand applied' : 'the HUD’s own colours'}</span><h3>{card.name}{ev ? <> <span className="muted">on {ev.name}</span></> : null}</h3></div>
-          <div className="seg" role="group" aria-label="Moment">
-            <button aria-pressed={moment === 'elim'} onClick={() => setMoment('elim')}>Team eliminated</button>
-            <button aria-pressed={moment === 'none'} onClick={() => setMoment('none')}>No moment</button>
-          </div>
+          <div><span className="cap">Preview · sample game</span><h3>{card.name}{ev ? <> <span className="muted">on {ev.name}</span></> : null}</h3></div>
         </div>
-        <Preview key={`${card.key}-${moment}-${kit.primary}-${kit.panel}`} src={url(card, { ...brandQ, ...(moment === 'none' ? { moment: 'none' } : {}) })} label={card.name} />
+        <HudStage
+          key={card.key} s={s} run={run} kind="br" title={card.name} url={url(card)} initialMoment="first.blood"
+          controls={['layout', 'backdrop', 'brand', 'moments', 'sample']} brand={hasBrand ? stageBrand(kit, logo) : null}
+          layout={card.layout} onLayout={(l) => { const next = cards.find((c) => c.layout === l && (c.builtin || c.key === card.key)) ?? cards.find((c) => c.layout === l); if (next) setPick(next.key); }}
+        />
         <div className="hx-brand">
           {hasBrand ? (
             <div className="hx-bsw"><span className="cap">Brand</span>
@@ -110,7 +111,7 @@ function HudTemplates({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapsho
   );
 }
 
-function FullScreens({ s, lobby }: { s: Snapshot; lobby: Snapshot['lobbies'][number] | null }) {
+function FullScreens({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapshot['lobbies'][number] | null }) {
   const [selected, setSelected] = useState<string>(LIST[0]![0]);
   const src = templatePreviewUrl(s, `${selected}|full`);
   return (
@@ -125,7 +126,7 @@ function FullScreens({ s, lobby }: { s: Snapshot; lobby: Snapshot['lobbies'][num
         </div>
       </div>
       <div className="pack-stage">
-        <Preview key={src} src={src} label={BR_SCREEN_NAME[selected as BrScreen]} />
+        <HudStage key={src} s={s} run={run} kind="br" title={BR_SCREEN_NAME[selected as BrScreen]} url={src} controls={['backdrop']} />
         <span className="faint t-xs">Sample lobby with made-up teams. Kit pictures appear once the event&rsquo;s game licence is confirmed in Graphics studio › Game assets.</span>
       </div>
       <aside className="pack-details">

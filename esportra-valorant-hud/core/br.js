@@ -13,7 +13,7 @@
 (function () {
   const HUD = window.HUD, M = HUD.modules, E = HUD.el;
   const Q = new URLSearchParams(location.search);
-  const PREVIEW = Q.get('preview') === '1';
+  const PREVIEW = Q.get('preview') === '1' && Q.get('follow') !== '1'; // a stage that follows a room shows that room's data, never the sample
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const PIC = /^\/(packs\/[a-z0-9]{2,16}\/[0-9a-f]{64}\.(png|jpg|webp)|air-assets\/[0-9a-f-]{36})$/;
   const pic = v => (typeof v === 'string' && PIC.test(v) ? v : '');
@@ -44,12 +44,50 @@
   }
   const themeStyle = th => Object.entries(th.vars).map(([k, v]) => `--${k}:${v}`).join(';');
 
+  // ── Air's HUD stage (3 Dec): the sample game on preview pages ──
+  // A made-up 20-minute game derived from the sample's mid-game state: teams go out (places 16 to 13), elims and
+  // knocks grow, the last team out is `lastOut`. `HUD.pv` (core/hud.js) holds the stage's clock, moment and layout.
+  const SAMPLE_MS = 20 * 60 * 1000;
+  const OUT_AT = place => 0.25 + (16 - place) * 0.1;
+  let liveMemo = { k: '', v: null };
+  function timeline(base, pos) {
+    const f = Math.max(0, Math.min(1, pos / SAMPLE_MS)), teams = {};
+    let out = null, alive = 0, teamsAlive = 0;
+    Object.entries(base.teams).forEach(([id, t]) => {
+      const p = String(t.players || ''), n = p.length, dead = (p.match(/d/g) || []).length, knocked = (p.match(/k/g) || []).length;
+      const at = t.place ? OUT_AT(t.place) : 1, g = Math.min(1, f / at), isOut = !!t.place && f >= at;
+      const d = isOut ? dead : Math.floor(dead * g), k = isOut ? 0 : (g > 0.5 ? knocked : 0), a = n - d - k;
+      teams[id] = { ...t, players: 'a'.repeat(Math.max(0, a)) + 'k'.repeat(k) + 'd'.repeat(d), elims: Math.round((t.elims || 0) * g) };
+      if (isOut) { if (!out || at > out.at) out = { team: id, place: t.place, at }; } else { delete teams[id].place; teamsAlive++; alive += a + k; }
+    });
+    const next = { ...base, teams, teamsAlive, playersAlive: alive };
+    if (out) next.lastOut = { team: out.team, place: out.place, at: 0 }; else delete next.lastOut;
+    return next;
+  }
+  /** The sample's live match, as the stage asked: its clock position and the moment to show. */
+  function previewLive(S) {
+    const pv = HUD.pv || {};
+    if (!S.brLive) return S.brLive;
+    const key = `${pv.sample ? Math.round((pv.pos || 0) / 100) : 'x'}|${pv.moment === undefined ? '-' : pv.moment}`;
+    if (liveMemo.k === key && liveMemo.v) return liveMemo.v;
+    let live = pv.sample ? timeline(S.brLive, pv.pos || 0) : S.brLive;
+    if (pv.moment !== undefined) {
+      live = { ...live };
+      delete live.moment;
+      if (pv.moment && pv.moment !== 'elim' && S.moments && S.moments[pv.moment]) live.moment = S.moments[pv.moment];
+    }
+    liveMemo = { k: key, v: live };
+    return live;
+  }
+  /** What the stage chose for the moment (null: nothing chosen, the page's own options apply). */
+  const pvMoment = () => (PREVIEW && HUD.pv && HUD.pv.moment !== undefined ? HUD.pv.moment || 'none' : null);
+
   /** The lobby, its live match and the pack: the room's, or the made-up sample on preview pages. */
   function data(s) {
     const S = window.BR_SAMPLE || {};
     const real = s.br && Array.isArray(s.br.teams) && s.br.teams.length;
     const br = real ? s.br : PREVIEW ? S.br : null;
-    const live = s.brLive && s.brLive.teams ? s.brLive : PREVIEW && !real ? S.brLive : null;
+    const live = s.brLive && s.brLive.teams ? s.brLive : PREVIEW && !real ? previewLive(S) : null;
     const free = br && br.game === 'freefire';
     return { br, live, day: s.brDay || (PREVIEW && !real ? S.brDay : null) || null, stats: s.brStats || (PREVIEW ? S.brStats : null) || null, pick: s.brPick || null, pack: s.airPack || {}, th: theme(s), word: free ? { win: 'BOOYAH', elims: 'KILLS', game: 'MATCH', line: 'BOOYAH!' } : { win: 'WWCD', elims: 'ELIMS', game: 'MATCH', line: 'WINNER WINNER CHICKEN DINNER' } };
   }
@@ -115,10 +153,10 @@
       else HUD.morph(panel, html);
     }, tick(s) { this.update(s); }, play() { sig = ''; } };
   }
-  const elimOn = d => !!(d.live && d.live.lastOut && (PREVIEW ? Q.get('moment') !== 'none' : HUD.now() - (d.live.lastOut.at || 0) < 6000));
+  const elimOn = d => !!(d.live && d.live.lastOut && (PREVIEW ? (pvMoment() !== null ? pvMoment() === 'elim' : Q.get('moment') !== 'none') : HUD.now() - (d.live.lastOut.at || 0) < 6000));
   /** A moment Air raised from the feed (first blood, kill leader, zone, final teams, match point), shown for its time. */
   const momentOn = d => { const m = d.live && d.live.moment; return !!(m && (PREVIEW || HUD.now() - (m.at || 0) < (m.for || 6) * 1000)); };
-  const key = s => { const d = data(s); return [d.br, d.live, d.pack, s.airBrTheme, s.layout && s.layout.brHud, s.brEvent, s.brEmblem, s.brSponsors, s.brPopup, elimOn(d), momentOn(d), s.brLtf, d.stats, d.pick, PREVIEW && HUD.brSample]; };
+  const key = s => { const d = data(s); return [d.br, d.live, d.pack, s.airBrTheme, s.layout && s.layout.brHud, s.brEvent, s.brEmblem, s.brSponsors, s.brPopup, elimOn(d), momentOn(d), s.brLtf, d.stats, d.pick, PREVIEW && HUD.brSample, PREVIEW && HUD.pv && HUD.pv.layout]; };
   const eventName = s => s.brEvent || (s.event && s.event.name) || '';
 
   // ═════════════ In-game HUD: Pro Rail, Broadcast Grid, Strip (approved mock 28 Nov) ═════════════
@@ -136,7 +174,9 @@
   /** The event's brand on the HUD: Primary is the highlight, Panel the dark plates. Only when the lobby asks (layout.brHudBrand) or a preview passes ?brand=. */
   function hudBrand(s) {
     let b = s.layout && s.layout.brHudBrand && s.airBrand && typeof s.airBrand === 'object' ? s.airBrand : null;
-    if (!b && PREVIEW && Q.get('brand')) { try { b = JSON.parse(Q.get('brand')); } catch (_) { b = null; } }
+    const pb = PREVIEW && HUD.pv ? HUD.pv.brand : undefined;
+    if (!b && pb) b = pb;
+    else if (!b && PREVIEW && pb === undefined && Q.get('brand')) { try { b = JSON.parse(Q.get('brand')); } catch (_) { b = null; } }
     return b && hex(b.primary) ? { acc: b.primary.toLowerCase(), ink: (hex(b.panel) || '').toLowerCase() } : null;
   }
   function hudStyle(s) {
@@ -144,13 +184,13 @@
     if (!b) return '';
     return `;--acc:${b.acc};--y:${b.acc};--y2:${b.acc};--hud-acc:${b.acc};--hud-on:${b.ink || '#0b1220'}${b.ink ? `;--ink:${b.ink}e6;--k:${b.ink}` : ''}`;
   }
-  const hudEmblem = s => (hudBrand(s) ? (logoOk(s.brEmblem) ? s.brEmblem : PREVIEW && logoOk(Q.get('emblem')) ? Q.get('emblem') : '') : '');
+  const hudEmblem = s => (hudBrand(s) ? (logoOk(s.brEmblem) ? s.brEmblem : PREVIEW && HUD.pv && HUD.pv.brand && logoOk(HUD.pv.brand.emblem) ? HUD.pv.brand.emblem : PREVIEW && (!HUD.pv || HUD.pv.brand === undefined) && logoOk(Q.get('emblem')) ? Q.get('emblem') : '') : '');
   const hkey = s => [...key(s), hudBrand(s), hudEmblem(s), s.brPopup ? popPage((data(s).br || { teams: [] }).teams.length) : 0];
 
   M.brhud = root => layer(root, 'br-hud', (s, d) => {
     if (!d.br) return '';
     const br = d.br, rows = liveRows(br, d.live), game = br.games.find(g => g.n === (d.live ? d.live.game : br.current)) || br.games[0] || { n: 1, map: '' };
-    const sm = PREVIEW ? HUD.brSample || Q.get('mode') || '' : '';
+    const sm = PREVIEW ? (HUD.pv && HUD.pv.layout) || HUD.brSample || Q.get('mode') || '' : '';
     const v = /^(rail|grid|strip)$/.test(sm) ? sm : (s.layout && s.layout.brHud) || 'rail';
     const out = d.live && d.live.lastOut, showOut = elimOn(d) ? out : null;
     const alive = rows.filter(r => !r.out).length;

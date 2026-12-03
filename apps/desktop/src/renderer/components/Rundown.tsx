@@ -8,7 +8,10 @@ import { HUD_ROW, PRESETS, SECTIONS, SECTION_LABEL, WHEN_LABEL, rowTitle, takesI
 import { STANDARD } from '../../shared/scenes.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
-import { Preview, overlayUrl, screenUrl, StillPreview, stillKey } from './Preview.tsx';
+import { overlayUrl, screenUrl, StillPreview, stillKey } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
+import { brandOfMatch } from './TemplateEditor.tsx';
+import { stageBrand } from '../../shared/hud-stage.ts';
 import { lookOf, lookOverlay } from '../../shared/look.ts';
 import { LookPicker } from './LookPicker.tsx';
 import { TemplateThumb } from '../screens/LibraryScreen.tsx';
@@ -92,13 +95,21 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
   const [template, setTemplate] = useState(false);
   const [source, setSource] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [big, setBig] = useState<{ title: string; src: string } | null>(null);
+  const [pickedRow, setPickedRow] = useState<string | null>(null);
   const rows = s.rundown;
   const locked = s.autopilot.enabled;
   const title = (id: string) => s.setup.screens.find((x) => x.id === id)?.title ?? id;
   const overlay = (id: string | null) => (id ? s.setup.screens.find((x) => x.id === id)?.overlay ?? null : null);
+  // The stage (S5, approved mock 10): the picked row's graphic beside the list; the in-game HUD is the first one shown.
+  const stageRows = rows.flatMap((r) => {
+    const ov = r.show === HUD_ROW ? 'ingame' : overlay(r.show);
+    return ov && r.show ? [{ r, ov, name: rowTitle(r.show, r.section, title) }] : [];
+  });
+  const staged = stageRows.find((x) => x.r.id === pickedRow) ?? stageRows.find((x) => x.r.show === HUD_ROW) ?? stageRows[0] ?? null;
+  const bandOf = (show: string, ov: string) => (show === HUD_ROW ? ov : lookOverlay(show, ov, 'band'));
   return (
-    <div className="stack" style={{ gap: 18 }}>
+    <div className="rd-layout">
+    <div className="stack" style={{ gap: 18, minWidth: 0 }}>
       <div className="between">
         <div><div className="title-row"><h2 className="title-md">Rundown</h2><Help label="the Rundown"><b>Take</b> waits in Next on Live. <b>By itself</b> comes up on its own after a short hold you can stop. Economy, round recap and kill callouts are part of the in-game HUD and come up by themselves. Only what is here goes to OBS.</Help></div><p className="muted t-sm">Your screens, in show order.</p></div>
         <span className="row-gap" style={{ position: 'relative' }}>
@@ -125,12 +136,13 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
               const ov = overlay(r.show);
               const tpl = r.template ? s.templates.find((x) => x.id === r.template) : undefined;
               const src = ov && r.show ? screenUrl(s, r.show, lookOverlay(r.show, ov, r.style)) : null;
+              const isHud = r.show === HUD_ROW;
               const expanded = open === r.id;
               return (
                 <div key={r.id} className={`rd-row ${r.enabled ? '' : 'off'} ${expanded ? 'open' : ''}`}>
-                  {src ? (
-                    <button type="button" className="rd-thumb" aria-label={`Preview ${name}`} title="Open the preview" onClick={() => setBig({ title: name, src })}>
-                      {tpl ? <TemplateThumb s={s} graphic={tpl.graphic} template={tpl} label={name} /> : <StillPreview key={`${r.show}:${r.style ?? 'full'}`} src={src} label={name} stamp={stillKey(s)} />}
+                  {src || isHud ? (
+                    <button type="button" className={`rd-thumb ${staged?.r.id === r.id ? 'sel' : ''}`} aria-label={`Preview ${name}`} aria-pressed={staged?.r.id === r.id} title="Show it on the stage" onClick={() => setPickedRow(r.id)}>
+                      {tpl ? <TemplateThumb s={s} graphic={tpl.graphic} template={tpl} label={name} /> : src ? <StillPreview key={`${r.show}:${r.style ?? 'full'}`} src={src} label={name} stamp={stillKey(s)} /> : <span className="sr-thumb">GAME</span>}
                     </button>
                   ) : <span className="rd-thumb">{tpl ? <TemplateThumb s={s} graphic={tpl.graphic} template={tpl} label={name} /> : <span className="sr-thumb">GAME</span>}</span>}
                   <span className="rd-name"><b>{name}</b><span className="faint t-xs">{rowMeta(r)}</span></span>
@@ -171,16 +183,22 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
           </section>
         );
       })}
-      {big && (
-        <div className="pick-big" role="dialog" aria-label={`Preview: ${big.title}`} onClick={() => setBig(null)}>
-          <div className="pick-big-in" onClick={(e) => e.stopPropagation()}>
-            <div className="between"><b>{big.title}</b><button type="button" className="btn quiet small" onClick={() => setBig(null)}>Close</button></div>
-            <Preview src={big.src} label={big.title} />
-            <span className="faint t-sm">Sample data, with this match’s teams once it exists.</span>
-          </div>
-        </div>
-      )}
       {(adding || editing) && <ScreenRule s={s} run={run} row={editing} section={adding ?? undefined} close={() => { setAdding(null); setEditing(null); }} />}
+    </div>
+    {staged && (
+      <aside className="rd-stage" aria-label="Stage">
+        <div className="between"><span className="cap">Stage</span><b className="t-sm">{staged.name}</b></div>
+        <HudStage
+          key={`${staged.r.id}:${staged.r.style ?? 'full'}`} s={s} run={run} kind="valorant" follow title={staged.name} className="rd-hs"
+          url={staged.r.show === HUD_ROW ? overlayUrl(s, 'ingame') : screenUrl(s, staged.r.show!, staged.ov)}
+          bandUrl={bandOf(staged.r.show!, staged.ov) !== staged.ov ? screenUrl(s, staged.r.show!, bandOf(staged.r.show!, staged.ov)) : null}
+          look={staged.r.style === 'band' && bandOf(staged.r.show!, staged.ov) !== staged.ov ? 'band' : 'full'}
+          controls={staged.ov === 'ingame' ? ['look', 'backdrop', 'brand', 'moments', 'sample'] : ['look', 'backdrop', 'brand', 'sample']}
+          brand={stageBrand(brandOfMatch(s), s.event?.logoLight || s.event?.logo)}
+        />
+        <span className="faint t-xs">Click a picture to show it here. Sample data, with this match&rsquo;s teams once it exists.</span>
+      </aside>
+    )}
     </div>
   );
 }

@@ -886,8 +886,13 @@ export class Production extends EventEmitter {
     await this.client.put(room, state);
   }
 
-  async libraryPlay(on: boolean) {
-    await this.client.post('/control/test-round', { match: LIBRARY_ROOM, action: on ? 'start' : 'stop', speed: 2 });
+  async libraryPlay(on: boolean, options: { speed?: number; from?: number } = {}) {
+    const running = !!this.deps.engine.status?.rooms.find((r) => r.match === LIBRARY_ROOM)?.testRound?.running;
+    const speed = Number.isFinite(options.speed) ? Math.min(8, Math.max(0.25, options.speed!)) : 2;
+    const from = Number.isFinite(options.from) ? Math.max(0, options.from!) : 0;
+    // Moving a round that is already playing is a seek; the engine stops and restarts it at `from`.
+    const action = !on ? 'stop' : running ? 'seek' : 'start';
+    await this.client.post('/control/test-round', { match: LIBRARY_ROOM, action, speed, from });
   }
 
   /** Stores an image (logo or player photo) in the engine and returns its URL. JPEG and WebP are converted to PNG. */
@@ -2133,6 +2138,7 @@ export class Production extends EventEmitter {
       },
       outputs,
       testRound: { running: roomStatus?.testRound.running ?? false, startedAt: roomStatus?.testRound.startedAt ?? null, durationMs: roomStatus?.testRound.durationMs ?? 0, speed: roomStatus?.testRound.speed ?? 1, fromMs: roomStatus?.testRound.fromMs ?? 0 },
+      libraryRound: (() => { const r = status?.rooms.find((x) => x.match === LIBRARY_ROOM)?.testRound; return { running: r?.running ?? false, startedAt: r?.startedAt ?? null, durationMs: r?.durationMs ?? 0, speed: r?.speed ?? 1, fromMs: r?.fromMs ?? 0 }; })(),
       capture: this.stats.view(),
       cams: this.cams.view(roomStatus?.cams),
       triggers: this.liveTriggers(),

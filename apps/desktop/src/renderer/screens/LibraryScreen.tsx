@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
 import { gameOf } from '../../shared/games.ts';
 import { LIBRARY, inShow } from '../../shared/library.ts';
+import { HudStageDialog } from '../components/HudStage.tsx';
 import { PackWindow } from '../components/PackWindow.tsx';
 import { BrPackWindow } from '../components/BrPackWindow.tsx';
 import { air } from '../bridge.ts';
@@ -74,8 +75,20 @@ function TemplatesTab({ s }: { s: Snapshot }) {
   const [graphic, setGraphic] = useState(() => shown[0] ?? 'map-veto|band');
   const [show, setShow] = useState<'all' | 'builtin' | 'yours'>('all');
   const uses = (id: string) => s.templateUse?.[id] ?? 0;
+  // The stage (S5): any look opens as an interactive preview, windowed in a dialog with the full-window toggle.
+  const [stage, setStage] = useState<{ title: string; graphic: string; template: Template | null; layout?: string } | null>(null);
+  const kind = gameOf(s.setup.game)?.shape === 'lobby' ? 'br' : 'valorant';
+  const open = (title: string, graphic: string, template: Template | null, layout?: string) => setStage({ title, graphic, template, ...(layout ? { layout } : {}) });
   return (
     <div className="stack" style={{ gap: 22 }}>
+      {stage && (
+        <HudStageDialog
+          s={s} run={() => Promise.resolve(false)} kind={kind} title={stage.title} close={() => setStage(null)}
+          url={templatePreviewUrl(s, stage.graphic, { ...(stage.layout ? { mode: stage.layout } : {}), ...(stage.template ? { template: JSON.stringify(stage.template) } : {}) })}
+          controls={stage.graphic === 'brhud' ? ['backdrop', 'moments', 'sample'] : stage.graphic === 'hud' ? ['backdrop', 'moments'] : ['backdrop']}
+          initialMoment={stage.graphic === 'brhud' ? 'first.blood' : null}
+        />
+      )}
       <div className="between">
         <p className="muted t-sm" style={{ maxWidth: '72ch' }}>Make your own look for any graphic: move, resize, recolour and re-font its parts, then pick the template in a match's Rundown. Colours can follow the event's brand kit (Events › Branding).</p>
         <span className="row g-2">
@@ -102,7 +115,7 @@ function TemplatesTab({ s }: { s: Snapshot }) {
                   <div className="tpl-meta">
                     <span className="between"><b>{t.name}</b>{uses(t.id) > 0 && <span className="tally ready">Used in {uses(t.id)} {uses(t.id) === 1 ? 'match' : 'matches'}</span>}</span>
                     <span className="faint t-xs">{GRAPHICS[t.graphic]?.title} · {new Date(t.updatedAt).toLocaleDateString()}</span>
-                    <span className="row g-1"><button className="btn small" onClick={() => openTemplateEditor({ id: t.id })}>Edit</button><button className="btn quiet small" onClick={() => openTemplateEditor({ from: t })}>Duplicate</button></span>
+                    <span className="row g-1"><button className="btn small" onClick={() => openTemplateEditor({ id: t.id })}>Edit</button><button className="btn quiet small" onClick={() => open(t.name, t.graphic, t, t.layout)}>Preview</button><button className="btn quiet small" onClick={() => openTemplateEditor({ from: t })}>Duplicate</button></span>
                   </div>
                 </div>
               ))}
@@ -112,7 +125,7 @@ function TemplatesTab({ s }: { s: Snapshot }) {
                   <div className="tpl-meta">
                     <span className="between"><b>{b.name}</b><span className="tally off"><span aria-hidden="true">🔒 </span>Built in</span></span>
                     <span className="faint t-xs">{b.line}</span>
-                    <span className="row g-1"><button className="btn small" aria-label={`Make a copy of ${b.name} to edit`} onClick={() => openTemplateEditor({ graphic: 'brhud', layout: b.layout })}>Make a copy to edit</button></span>
+                    <span className="row g-1"><button className="btn quiet small" aria-label={`Preview ${b.name}`} onClick={() => open(b.name, 'brhud', null, b.layout)}>Preview</button><button className="btn small" aria-label={`Make a copy of ${b.name} to edit`} onClick={() => openTemplateEditor({ graphic: 'brhud', layout: b.layout })}>Make a copy to edit</button></span>
                   </div>
                 </div>
               ))}
@@ -122,7 +135,7 @@ function TemplatesTab({ s }: { s: Snapshot }) {
                   <div className="tpl-meta">
                     <span className="between"><b>{GRAPHICS[g]!.title}</b><span className="tally off">Built in</span></span>
                     <span className="faint t-xs">{k === 'hud' ? 'Every in-game part' : label}</span>
-                    <span className="row g-1"><button className="btn small" aria-label={`Start from this: ${graphicTitle(g)}`} onClick={() => openTemplateEditor({ graphic: g })}>Start from this</button></span>
+                    <span className="row g-1"><button className="btn small" aria-label={`Start from this: ${graphicTitle(g)}`} onClick={() => openTemplateEditor({ graphic: g })}>Start from this</button><button className="btn quiet small" aria-label={`Preview ${graphicTitle(g)}`} onClick={() => open(GRAPHICS[g]!.title, g, null)}>Preview</button></span>
                   </div>
                 </div>
               ))}

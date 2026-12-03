@@ -1838,3 +1838,43 @@ button.show-card.on-air { border-color: var(--edge-rose); background: var(--wash
 .mx-tidy-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border: 1px solid var(--hair); border-radius: 8px; font-size: 13px; }
 .dialog.golive.sheet { max-width: 640px; }
 .sheet-row.closed .sheet-main { gap: 2px; }
+
+/* ── HUD stage (3 Dec redesign S5): windowed card and full-window theatre ── */
+.hs { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hs-frame { min-width: 0; }
+.hs-pv { width: 100%; border: 1px solid var(--hair-strong); }
+.hs-clear { background: repeating-conic-gradient(#1c1f26 0% 25%, #222630 0% 50%) 0 0 / 28px 28px; }
+.hs-bar { display: flex; flex-direction: column; gap: 8px; padding: 2px 2px 0; }
+.hs-row { display: flex; align-items: center; gap: 14px 18px; flex-wrap: wrap; min-width: 0; }
+.hs-row .spacer { flex: 1; }
+.hs-g { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.hs-l { color: var(--text-3); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.hs-g .seg button { height: 30px; min-width: 44px; padding: 0 11px; }
+.hs-sample { flex: 1 1 480px; min-width: 480px; }
+.hs-scrub { flex: 1; min-width: 60px; accent-color: var(--accent); }
+.hs-time { min-width: 44px; text-align: right; color: var(--text-2); font-size: 12px; }
+.hs-play { min-width: 74px; }
+.hs-x { width: 34px; padding: 0; display: inline-grid; place-items: center; }
+.hs-keys kbd { padding: 1px 6px; border: 1px solid var(--off-edge); border-radius: 5px; font: inherit; color: var(--text-2); }
+.hs-dialog { width: min(1180px, 100%); }
+.hs-theatre { position: fixed; inset: 0; z-index: 90; gap: 0; background: #07080b; }
+.hs-theatre .hs-frame { flex: 1; min-height: 0; display: grid; place-items: center; background: #05060a; }
+.hs-theatre .hs-pv { width: min(100%, calc((100vh - 120px) * 16 / 9)); border: 0; border-radius: 0; }
+.hs-theatre .hs-bar { padding: 12px 20px 14px; border-top: 1px solid var(--hair); background: #0b0c10; }
+/* The stage's controls take room under the picture, so the picture is sized to leave it (never scrolled out of the window). */
+.hx-right .hs-pv { max-width: max(360px, calc((min(720px, 100vh - 80px) - 340px) * 16 / 9)); }
+.pack-stage .hs { align-self: stretch; }
+.pack-stage .hs-pv { margin-inline: auto; }
+.pack-stage .hs-pv { max-width: max(320px, calc((min(720px, 100vh - 80px) - 330px) * 16 / 9)); }
+.pack-stage .hs-bar { align-self: stretch; }
+.hs-dialog .hs-pv { max-width: calc((100vh - 260px) * 16 / 9); margin-inline: auto; }
+.hs-theatre .hs-pv { max-width: none; margin: 0; }
+/* Rundown with its stage (S5, approved mock 10): the list and, beside it, the picked row's graphic */
+.rd-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 440px); gap: 22px; align-items: start; }
+.rd-stage { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rd-stage .hs-sample { flex-wrap: wrap; min-width: 0; flex-basis: 100%; }
+.rd-stage .hs-scrub { flex-basis: 120px; }
+.rd-stage .hs-row { gap: 8px 12px; }
+button.rd-thumb.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+button.rd-thumb { cursor: pointer; }
+@media (max-width: 1180px) { .rd-layout { grid-template-columns: minmax(0, 1fr); } .rd-stage { position: static; order: -1; } }

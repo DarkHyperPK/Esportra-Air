@@ -18,7 +18,8 @@ import { GRAPHICS } from '../../shared/templates.ts';
 import { air } from '../bridge.ts';
 import type { PageProps, Run } from '../App.tsx';
 import { GraphicList, type Item, type Phase } from './ControlPanel.tsx';
-import { Composite, Preview } from './Preview.tsx';
+import { Composite } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
 import { Results } from '../screens/LobbyScreen.tsx';
 import { MatchStrip } from './br-run/MatchStrip.tsx';
 import { ProvisionalPanel } from './br-run/ProvisionalPanel.tsx';
@@ -68,7 +69,7 @@ function MomentDetail({ s, run, l, id }: { s: Snapshot; run: Run; l: Lobby; id: 
           <Switch on={on} label={name} onChange={(v) => void run(() => air.lobbyShow(l.id, k === 'ltf' ? { ltf: v } : { moments: { [k]: v } }))} /></span>
       </div>
       <div className="body-pad stack" style={{ gap: 10 }}>
-        <Preview key={id} src={lobbyPage(port, l.code, 'br-hud', `&preview=1${sample}`)} label={name} />
+        <HudStage key={id} s={s} run={run} kind="br" title={name} controls={['backdrop']} url={lobbyPage(port, l.code, 'br-hud', `&preview=1${sample}`)} />
         <p className="muted t-sm">{what}</p>
         <p className="faint t-xs">From the observer PC&rsquo;s data, while Game data is connected. Sample shown.</p>
       </div>
@@ -131,7 +132,7 @@ function Detail({ s, run, l, item }: { s: Snapshot; run: Run; l: Lobby; item: It
           {look.hud === 'strip' && <button className={`btn small ${look.popup ? '' : 'primary'}`} onClick={() => void run(() => air.lobbyLook(l.id, { popup: !look.popup }))}>{look.popup ? 'Hide standings pop-up' : 'Show standings pop-up'}</button>}
         </div>
         <div className="body-pad stack" style={{ gap: 10 }}>
-          <Preview key={`hud-${look.hud}`} src={lobbyPage(port, l.code, 'br-hud', '&screen=1')} label="HUD" />
+          <HudStage key={`hud-${look.hud}`} s={s} run={run} kind="br" follow title="HUD" controls={['backdrop']} url={lobbyPage(port, l.code, 'br-hud', '&screen=1')} />
           <p className="faint t-sm title-row">On whenever the HUD source is in your gameplay scene.<Help label="the in-game HUD">The layout is chosen in HUD library. Alive marks, knocks and live points arrive with the observer data.</Help></p>
           <div className="row-gap"><Copy url={lobbyPage(port, l.code, 'br-hud', '', pageHost(s.graphicsLan))} label="Copy browser source" /></div>
         </div>
@@ -150,7 +151,7 @@ function Detail({ s, run, l, item }: { s: Snapshot; run: Run; l: Lobby; item: It
         </span>
       </div>
       <div className="body-pad stack" style={{ gap: 10 }}>
-        <Preview key={id} src={lobbyPage(port, l.code, 'fullscreen', `&only=${id}&always=1&screen=1`)} label={item.label} />
+        <HudStage key={id} s={s} run={run} kind="br" follow title={item.label} controls={['backdrop']} url={lobbyPage(port, l.code, 'fullscreen', `&only=${id}&always=1&screen=1`)} />
         <p className="muted t-sm">{BR_SCREEN_WHAT[id]}</p>
         {!l.teams.length && <p className="t-sm">Add the lobby&rsquo;s teams in the show first.</p>}
         {BR_FEED_SCREENS.has(id) && (fed(l) ? <PickRow run={run} l={l} id={id} /> : <p className="t-sm">Comes with the first match saved from the game (connect Game data).</p>)}

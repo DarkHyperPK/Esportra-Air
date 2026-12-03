@@ -33,7 +33,7 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'createQuickMatch': await p.createQuickMatch(a[0]); break;
     case 'selectMatch': await p.selectMatch(String(a[0])); break;
     case 'librarySeed': await p.librarySeed(); break;
-    case 'libraryPlay': await p.libraryPlay(a[0] === true); break;
+    case 'libraryPlay': await p.libraryPlay(a[0] === true, (a[1] ?? {}) as { speed?: number; from?: number }); break;
     case 'artDownload': {
       await p.art.download();
       const a = p.art.status;

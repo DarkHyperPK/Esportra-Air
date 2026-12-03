@@ -8,7 +8,10 @@ import { defaultSection } from '../../shared/autopilot.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
-import { Preview, overlayUrl } from './Preview.tsx';
+import { overlayUrl } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
+import { brandOfMatch } from './TemplateEditor.tsx';
+import { stageBrand } from '../../shared/hud-stage.ts';
 import { BAND_SCREENS, bandOverlay } from '../../shared/look.ts';
 import { LooksStrip } from './LookPicker.tsx';
 
@@ -20,12 +23,10 @@ export function PackWindow({ s, run, close, start }: { s: Snapshot; run: Run; cl
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string>(start ?? items[0]?.overlay ?? '');
-  const [playing, setPlaying] = useState(false);
   const shown = useMemo(() => items.filter((i) =>
     (filter === 'all' || (filter === 'mine' ? inShow(s.setup, i) : i.group === filter))
     && (!query.trim() || `${i.title} ${i.what}`.toLowerCase().includes(query.trim().toLowerCase()))), [items, filter, query, s.setup]);
   const item = items.find((i) => i.overlay === selected) ?? shown[0] ?? null;
-  useEffect(() => () => { void air.libraryPlay(false).catch(() => {}); }, []);
   // Arrow keys move through the list (when not typing in the search box).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -62,14 +63,13 @@ export function PackWindow({ s, run, close, start }: { s: Snapshot; run: Run; cl
             </div>
           </div>
           <div className="pack-stage">
-            {item && BAND_SCREENS.has(item.overlay) && (
-              <div className="seg" role="tablist" aria-label="Look">
-                <button role="tab" aria-selected={!band} onClick={() => setBand(false)}>Full screen</button>
-                <button role="tab" aria-selected={band} onClick={() => setBand(true)}>Overlay bar</button>
-              </div>
+            {item && (
+              <HudStage
+                key={`stage-${item.overlay}`} s={s} run={run} kind="valorant" title={item.title} follow
+                url={overlayUrl(s, item.overlay)} bandUrl={BAND_SCREENS.has(item.overlay) ? overlayUrl(s, bandOverlay(item.overlay)) : null} look={band ? 'band' : 'full'} onLook={(l) => setBand(l === 'band')}
+                controls={['look', 'backdrop', 'brand', 'moments', 'sample']} brand={stageBrand(brandOfMatch(s), s.event?.logoLight || s.event?.logo)}
+              />
             )}
-            {item && <Preview key={`${item.overlay}-${band}`} src={overlayUrl(s, band && BAND_SCREENS.has(item.overlay) ? bandOverlay(item.overlay) : item.overlay)} label={item.title} />}
-            <button className="btn small" onClick={() => void run(() => air.libraryPlay(!playing)).then((ok) => ok && setPlaying(!playing))}>{playing ? 'Stop the sample round' : 'Play a sample round'}</button>
             {item && <LooksStrip key={item.overlay} s={s} screen={lookScreen(s, item)} />}
           </div>
           {item && <Details s={s} run={run} item={item} />}

@@ -299,12 +299,12 @@ let failShot = async () => {};
   // Map veto in both looks.
   await pack.getByRole('button', { name: 'All', exact: true }).click();
   await pack.getByRole('option', { name: /Map veto/ }).click();
-  await pack.getByRole('tab', { name: 'Overlay bar' }).click();
+  await pack.getByRole('group', { name: 'Look', exact: true }).getByRole('button', { name: 'Overlay bar' }).click();
   await page.waitForTimeout(2500);
   // Each graphic lists its looks: the built-in ones to start from.
   await pack.getByRole('region', { name: 'Looks' }).getByRole('button', { name: 'Start from this' }).first().waitFor();
   await shot('pack-over-the-game');
-  await pack.getByRole('tab', { name: 'Full screen' }).click();
+  await pack.getByRole('group', { name: 'Look', exact: true }).getByRole('button', { name: 'Full screen' }).click();
   // A screen goes into this match's Rundown.
   await pack.getByRole('button', { name: 'All', exact: true }).click();
   await pack.getByRole('option', { name: /Player cams/ }).click();

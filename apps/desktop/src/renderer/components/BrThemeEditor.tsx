@@ -12,6 +12,7 @@ import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { AssetPicker } from './AssetPicker.tsx';
 import { templatePreviewUrl } from './TemplateEditor.tsx';
+import { HudStage } from './HudStage.tsx';
 
 const readFile = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
@@ -33,16 +34,7 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
   const [pick, setPick] = useState<'background' | null>(null);
   const [busy, setBusy] = useState(false);
   const key = useMemo(() => Math.random().toString(36).slice(2), []);
-  const frame = useRef<HTMLIFrameElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.4);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setScale((e?.contentRect.width ?? 768) / 1920));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const frame = useRef<HTMLIFrameElement | null>(null);
   const send = useCallback(async () => {
     if (!lobby) return;
     const fields = await air.lobbyPreview(lobby.id, draft).catch(() => null);
@@ -83,9 +75,7 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
             {BR_SCREENS.map((id) => <button key={id} role="tab" aria-selected={graphic === id} onClick={() => setGraphic(id)}>{BR_SCREEN_NAME[id]}</button>)}
           </div>
         </div>
-        <div ref={box} className="pv bt-pv" role="img" aria-label={`Preview: ${BR_SCREEN_NAME[graphic]}`}>
-          <iframe key={src} ref={frame} title={BR_SCREEN_NAME[graphic]} src={src} tabIndex={-1} style={{ transform: `scale(${scale})` }} onLoad={() => setTimeout(() => void send(), 150)} />
-        </div>
+        <HudStage s={s} run={run} kind="br" title={BR_SCREEN_NAME[graphic]} url={src} controls={['backdrop']} stageKey={key} frameRef={frame} onLoaded={() => void send()} />
         <span className="faint t-xs">Sample teams; the colours, pictures and props are this lobby&rsquo;s. Kit pictures need the event&rsquo;s game licence (Game assets).</span>
       </div>
       <aside className="bt-side stack g-3">

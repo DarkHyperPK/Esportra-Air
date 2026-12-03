@@ -12,7 +12,8 @@ import { sponsorsOn } from '../../shared/key-actions.ts';
 import { keyLabel, keyOf } from '../../shared/keymap.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
-import { Preview, overlayUrl } from './Preview.tsx';
+import { overlayUrl } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
 import { ICONS } from './ui.tsx';
 
 export type Phase = 'pre' | 'ingame' | 'post' | 'lower' | 'extras';
@@ -222,7 +223,7 @@ export function GraphicDetail({ s, run, item, cycle }: { s: Snapshot; run: Run; 
             </select>
           </label>
         )}
-        {screen && POST_RECORD.has(screen) && rec?.record ? <RecordTable s={s} /> : screen ? <Preview key={`${screen}:${rowStyle(s, screen)}`} src={overlayUrl(s, lookOverlay(screen, s.setup.screens.find((x) => x.id === screen)?.overlay ?? screen, rowStyle(s, screen)), { match: m.code })} label={item.label} /> : null}
+        {screen && POST_RECORD.has(screen) && rec?.record ? <RecordTable s={s} /> : screen ? <HudStage key={`${screen}:${rowStyle(s, screen)}`} s={s} run={run} kind="valorant" follow title={item.label} controls={['backdrop']} url={overlayUrl(s, lookOverlay(screen, s.setup.screens.find((x) => x.id === screen)?.overlay ?? screen, rowStyle(s, screen)), { match: m.code })} /> : null}
       </div>
     </section>
   );

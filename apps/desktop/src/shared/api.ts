@@ -352,6 +352,8 @@ export interface Snapshot {
   };
   outputs: OutputHealth[];
   testRound: { running: boolean; startedAt: number | null; durationMs: number; speed: number; fromMs: number };
+  /** The HUD library's private sample round (HUD stage: Play and the scrubber). Same shape as `testRound`. */
+  libraryRound: { running: boolean; startedAt: number | null; durationMs: number; speed: number; fromMs: number };
   capture: CaptureView;
   cams: CamsView;
   /** What is on screen right now, read from the engine so external controllers show up too. */
@@ -632,8 +634,8 @@ export interface AirApi {
   removeSponsor(eventId: string, sponsorId: string): Promise<Snapshot>;
   /** Seeds the HUD library's sample room with this match's teams (or sample teams) and the given banner style. */
   librarySeed(): Promise<Snapshot>;
-  /** Plays the sample round in the library room so the previews move. */
-  libraryPlay(on: boolean): Promise<Snapshot>;
+  /** Plays the sample round in the library room so the previews move; `from` (ms) and `speed` start or move it. */
+  libraryPlay(on: boolean, options?: { speed?: number; from?: number }): Promise<Snapshot>;
   /** Downloads any agent, weapon and map pictures not yet on this PC. */
   artDownload(): Promise<Snapshot>;
   eventLicence(eventId: string, game: string, input: { confirmed?: boolean; number?: string }): Promise<Snapshot>;
