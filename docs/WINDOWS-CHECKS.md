@@ -18,8 +18,10 @@ Go through this list once on a Windows PC with OBS 30 or later, Overwolf and Val
 ## OBS
 
 - [ ] Connect OBS (Tools › WebSocket Server Settings: enable it, and copy the port and password into Air).
-- [ ] The match's OBS step: **Add for me** creates every `ESPORTRA ·` scene and slot. Overview then shows Scenes as ready.
-- [ ] Put your game capture in `ESPORTRA · Game feed` and your desk cameras in `Desk camera 1/2`.
+- [ ] Go live sheet › OBS, step 2: **Pick your game picture** lists the capture inputs you already have in OBS in four groups (Game, Window, Display, Capture card or camera). Check that each kind you own appears under the right group (`game_capture`, `window_capture`, `monitor_capture`, `dshow_input`).
+- [ ] Step 3 **Set up OBS** creates exactly three scenes: `ESPORTRA · Live` (your game picture at the bottom, fitted to 1920×1080, then the in-game HUD, then the graphics over the game), `ESPORTRA · Full screen` and `ESPORTRA · Break`. The chip reads 3 scenes ready. Your capture input is not renamed, edited or removed.
+- [ ] With nothing picked the scenes are still built and the chip says Pick your game capture. Delete the picked input in OBS: Air says it is gone and keeps the rest.
+- [ ] More › OBS and vMix › **Tidy up** (try it on an OBS that has scenes from an older Air: Gameplay, Desk, Replay, Break windows, Desk cameras): it lists them with a count, asks first, and removes only those. Your own scenes and a scene holding your own source stay.
 - [ ] Switch scenes in OBS yourself. Air shows which scene is on air and never switches one itself.
 
 ## Game data (Overwolf and Valorant)
@@ -74,7 +76,7 @@ Uses Esportra staging (`https://api-staging.esportra.com`), which has the live v
 ## Older saves
 
 - [ ] Open a match saved before 16 November whose Rundown had Victory · Map, Breakdown, Team performance or Victory · Series. The rows now show Map result, Map breakdown or Champion, with no duplicate rows, and autopilot still puts them up.
-- [ ] Rebuild the OBS scenes for that match: nothing is missing.
+- [ ] Rebuild the OBS scenes for that match: nothing is missing, and your game picture pick is kept.
 
 ## Safety
 
@@ -88,7 +90,7 @@ Uses Esportra staging (`https://api-staging.esportra.com`), which has the live v
 
 ## Other software (optional)
 
-- [ ] vMix: add a Web Browser input with an Air output address (Air › match › OBS step lists them). Check that the background is see-through.
+- [ ] vMix: follow the vMix steps in the Go live sheet: add four Web Browser inputs, copy each address, pair them. Check that the background is see-through.
 
 ## Battle royale broadcast (PUBG MOBILE)
 
@@ -110,7 +112,7 @@ Needs a licensed tournament with PCOB (PUBG MOBILE's PC observer client), OBS an
 - [ ] **Esportra (optional):** Use a stage from Esportra brings the groups, schedule and points table. Teams arrive without UIDs; add them.
 
 ### Outputs
-- [ ] **OBS on this PC:** Add Air's scenes builds `ESPORTRA · Gameplay`, `Full screen` and `Break`. The HUD and graphics are sharp at 1920×1080 with a see-through background. Air refuses to build while OBS is streaming or recording.
+- [ ] **OBS on this PC:** Set up OBS builds `ESPORTRA · Live`, `Full screen` and `Break` (the same three for every game); the game picture you picked sits at the bottom of Live. The HUD and graphics are sharp at 1920×1080 with a see-through background. Air refuses to build while OBS is streaming or recording.
 - [ ] **OBS or vMix on another PC:** in Settings › Graphics, turn on **Let other PCs on this network load the graphics**.
   - Windows may ask once to allow `air-engine` on private networks; allow it.
   - The pages load on the other PC.

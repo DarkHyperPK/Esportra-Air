@@ -122,7 +122,7 @@ export function readyCount(cards: Card[]): { ready: number; total: number } {
 // ── the Go live sheet ──
 
 export interface SheetRow { id: 'data' | 'scenes' | 'first' | 'autopilot'; title: string; detail: string; done: boolean; optional?: boolean }
-export interface SheetChoices { allow: boolean; toObs: boolean; autopilot: boolean }
+export interface SheetChoices { allow: boolean; autopilot: boolean }
 
 /** The rows the Go live sheet lists for a show, and whether Start show can be pressed. Nothing here streams or switches a scene. */
 export function sheetOf(s: Snapshot, choices: SheetChoices): { rows: SheetRow[]; canStart: boolean; why: string | null } {
@@ -139,8 +139,8 @@ export function sheetOf(s: Snapshot, choices: SheetChoices): { rows: SheetRow[];
   const connected = s.obs.state === 'connected';
   rows.push({
     id: 'scenes', title: 'Scenes', optional: true,
-    detail: !connected ? 'OBS is not connected. Optional.' : s.obs.installed ? 'OBS · Air’s scenes are in' : choices.toObs ? 'OBS · Air will add its scenes' : 'OBS · off, use your own scenes',
-    done: connected && (s.obs.installed || choices.toObs),
+    detail: !connected ? 'OBS is not connected. Optional.' : s.obs.installed ? 'OBS · Air’s three scenes are in' : 'OBS · set up the scenes below, or use your own',
+    done: connected && s.obs.installed,
   });
   if (sub.lobby) {
     const f = firstToArm(sub.lobby);

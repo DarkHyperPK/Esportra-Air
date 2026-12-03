@@ -1,6 +1,6 @@
 import type { LayerGroup, LayerMode } from './layers.ts';
 import type { GameDef, GameId, Profile } from './games.ts';
-import type { SceneKey, SlotId } from './scenes.ts';
+import type { SceneKey, StandardKey } from './scenes.ts';
 import type { EventInfo, EventPatch, SponsorInput, TalentInput } from './model.ts';
 import type { DevicesView } from './devices.ts';
 
@@ -226,19 +226,11 @@ export interface PollInput {
   firstPercent: number;
 }
 
-export interface SlotStatus {
-  id: SlotId;
-  label: string;
-  scene: string;
-  /** First source the crew added to the slot, or null while it still waits for one. */
-  source: string | null;
-}
-
+/** One of Air's three scenes (Live, Full screen, Break) and whether it is in OBS. */
 export interface SceneStatus {
-  key: SceneKey;
+  key: StandardKey;
   name: string;
   inObs: boolean;
-  slots: SlotStatus[];
 }
 
 /** A live frame pair for the PVW / PGM monitors (JPEG data URIs from OBS). */
@@ -351,7 +343,12 @@ export interface Snapshot {
     scenes: SceneStatus[];
     /** Every scene in the OBS collection, for mapping segments to scenes. */
     sceneNames: string[];
-    videoInputs: string[];
+    /** The capture inputs OBS has now (the game picture choices), in four groups. */
+    captures: import('./obs-capture.ts').CaptureInput[];
+    /** The game picture this PC picked (the input's name), and where it stands: none, ready, gone from OBS, or OBS not connected. */
+    capture: { picked: string | null; state: import('./obs-capture.ts').CaptureState };
+    /** Old Air scenes and sources the Standard template does not use (Tidy up removes them after asking). */
+    tidy: { scenes: string[]; inputs: string[] };
   };
   outputs: OutputHealth[];
   testRound: { running: boolean; startedAt: number | null; durationMs: number; speed: number; fromMs: number };
@@ -539,7 +536,6 @@ export interface AirApi {
   companionRenewKey(): Promise<Snapshot>;
   /** F3: saves OBS's replay buffer (no scene switching). */
   replay(): Promise<Snapshot>;
-  useSlotSource(slot: SlotId, source: string): Promise<Snapshot>;
   createQuickMatch(input: QuickMatchInput): Promise<Snapshot>;
   selectMatch(id: string): Promise<Snapshot>;
   updateMatch(id: string, patch: MatchPatch): Promise<Snapshot>;
@@ -738,6 +734,12 @@ export interface AirApi {
   connectObs(input: { host: string; port: number; password: string }): Promise<Snapshot>;
   disconnectObs(): Promise<Snapshot>;
   installGraphics(): Promise<Snapshot>;
+  /** The game picture: one of OBS's capture inputs by name (null: none). Air only places it in ESPORTRA · Live. */
+  obsPickCapture(name: string | null): Promise<Snapshot>;
+  /** What Tidy up would remove from OBS now (nothing is changed). */
+  obsTidyPlan(): Promise<import('../main/obs-tidy.ts').TidyPlan>;
+  /** Removes the old Air scenes and sources, planned again from OBS as it is now. */
+  obsTidy(): Promise<import('../main/obs-tidy.ts').TidyPlan>;
   startCapture(input: { consent: true }): Promise<Snapshot>;
   stopCapture(): Promise<Snapshot>;
   testRound(action: 'start' | 'stop' | 'seek', options?: { speed?: number; from?: number }): Promise<Snapshot>;

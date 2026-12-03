@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { BANNER_THEMES, type Snapshot } from '../../shared/api.ts';
 import { HUD_ROW, PRESETS, SECTIONS, SECTION_LABEL, WHEN_LABEL, rowTitle, takesItself, type Preset, type RundownRow, type Section } from '../../shared/autopilot.ts';
-import { SCENES } from '../../shared/scenes.ts';
+import { STANDARD } from '../../shared/scenes.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { Preview, overlayUrl, screenUrl, StillPreview, stillKey } from './Preview.tsx';
@@ -36,7 +36,7 @@ const WHEN_TEXT: Partial<Record<RundownRow['trigger'], string>> = {
 
 function comesUp(r: RundownRow): string {
   if (r.show === HUD_ROW) return 'In-game, all match long';
-  if (!takesItself(r.show)) return `In OBS: switch to ${SCENES[r.show === 'casters' ? 'casters' : 'holding'].name} when you are ready`;
+  if (!takesItself(r.show)) return (r.show === 'casters' ? 'In OBS: switch to your own desk scene when you are ready' : `In OBS: switch to ${STANDARD.break.name} when you are ready`);
   const when = r.trigger === 'manual' ? 'When I press Take' : r.trigger === 'delay' ? `By itself ${r.delaySeconds} s after the previous one` : `By itself when ${WHEN_TEXT[r.trigger] ?? WHEN_LABEL[r.trigger].toLowerCase()}`;
   const parts = [when, r.map === 'every' ? '' : mapText(r.map).toLowerCase(), r.show ? onScreenText(r.forSeconds).toLowerCase() : '', r.transition === 'stinger' ? 'stinger' : 'cut', r.trigger === 'manual' ? '' : holdText(r).toLowerCase()];
   return parts.filter(Boolean).join(' · ');

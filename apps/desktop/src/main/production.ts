@@ -10,8 +10,10 @@ import type { EngineClient, EngineStatus } from './engine-client.ts';
 import type { EngineSupervisor } from './engine-supervisor.ts';
 import type { GepBridge } from '../../../../packages/capture/src/gep.ts';
 import type { ObsLink } from './obs.ts';
-import type { BuildScene, BuildSlot } from './scene-build.ts';
-import { LOBBY_SCENE_KEYS, SCENE_KEYS, SCENES, graphicSourceName, legacySourceName, lobbySlotWanted, sourceName, type SlotId } from '../shared/scenes.ts';
+import type { BuildScene } from './scene-build.ts';
+import { OLD_SCENES, STANDARD, isOldInput, isOldScene } from '../shared/scenes.ts';
+import { captureState, validCapturePick } from '../shared/obs-capture.ts';
+import type { TidyPlan } from './obs-tidy.ts';
 import { AUTO_LAYERS, GAME_DRAWS, LAYER_DEFS, SETUP_LAYER_KEYS, defaultMode, type LayerMode } from '../shared/layers.ts';
 import { EventLog } from './event-log.ts';
 import { Autopilot } from './autopilot/autopilot.ts';
@@ -80,7 +82,7 @@ import { checks } from './readiness.ts';
 import { CueDeck, type GraphicAction } from './cue-deck.ts';
 import { OwnGraphics } from './own-graphics-service.ts';
 import { Looks } from './looks.ts';
-import { planLobbyScenes, planScenes, sourcesMissing, vmixPages } from './scene-plan.ts';
+import { lobbyPages, matchPages, planStandard, sourcesMissing, vmixPages } from './scene-plan.ts';
 import { VmixLink } from './vmix.ts';
 import { lanAddresses } from './join.ts';
 import { pageHost, type GraphicsLan } from '../shared/graphics-lan.ts';
@@ -467,8 +469,7 @@ export class Production extends EventEmitter {
     // Companion is parked (12 Nov): the choice is not offered, so an earlier choice goes back to Air.
     if (deps.store.data.control && deps.store.data.control !== 'air') deps.store.data.control = 'air';
     void this.companion.sync();
-    deps.obs.watchSlots(SCENE_KEYS.flatMap((key) => SCENES[key].slots.map((slot) => slot.scene)));
-    deps.obs.watchScenes(SCENE_KEYS.map((key) => SCENES[key].name));
+    deps.obs.watchScenes([STANDARD.live.name, STANDARD.fullscreen.name, STANDARD.break.name]);
     deps.capture.on('change', changed);
     // The Capture page's sparklines move once a second while data is flowing.
     const tick = setInterval(() => deps.capture.state === 'live' && this.emit('change'), 1000);
@@ -677,7 +678,8 @@ export class Production extends EventEmitter {
       this.deps.store.save();
     }
     if (!this.match) return;
-    const wanted = rundownScreens(this.autopilot.rows());
+    // The HUD, the full-screen host and Break are the Standard OBS template's pages: always there, whatever the Rundown holds.
+    const wanted = new Set([...rundownScreens(this.autopilot.rows()), 'in-game', 'fullscreen', 'holding']);
     if (this.setup.screens.every((x) => x.enabled === wanted.has(x.id))) return;
     this.setup.screens = this.setup.screens.map((x) => ({ ...x, enabled: wanted.has(x.id) }));
     this.deps.store.save();
@@ -934,8 +936,8 @@ export class Production extends EventEmitter {
     if (this.deps.capture.state === 'live') { const hud = this.hudTemplate(); if (hud) out.push(hud.id); }
     const program = this.deps.obs.status.programScene;
     const pages = (room.airPageTemplates ?? {}) as Record<string, string | null>;
-    if (program === SCENES.holding.name) for (const k of ['holding|full', 'holding|band']) if (pages[k]) out.push(pages[k]!);
-    if (program === SCENES.casters.name && pages['casters|full']) out.push(pages['casters|full']);
+    if (program === STANDARD.break.name) for (const k of ['holding|full', 'holding|band']) if (pages[k]) out.push(pages[k]!);
+    if (program === OLD_SCENES.casters.name && pages['casters|full']) out.push(pages['casters|full']);
     return [...new Set(out)];
   }
 
@@ -1276,13 +1278,6 @@ export class Production extends EventEmitter {
     this.emit('change');
   }
   private breakLook() { return this.looks.breakLook(); }
-  /** Holders Air adds: Break's windows only with the frame look; a desk camera holder only for talent with a camera. */
-  private slotWanted(id: string) {
-    if (!this.looks.slotWanted(id)) return false;
-    if (id !== 'cam1' && id !== 'cam2') return true;
-    const cams = this.match ? onAir(this.match, this.eventOf(this.match)).talent.filter((t) => t.camera.kind !== 'none').length : 0;
-    return cams >= (id === 'cam1' ? 1 : 2);
-  }
   private templateUse() { return this.looks.use(); }
   private hudTemplate() { return this.looks.hud(); }
   /** templateState(match) still decides the brand from the given match (sample rooms pass theirs). */
@@ -1547,16 +1542,20 @@ export class Production extends EventEmitter {
     return isLoopback(this.setup.obs.host) ? '127.0.0.1' : pageHost(this.graphicsLan());
   }
 
+  /** The Standard template for the selected show: the same three scenes for a match and for a lobby. */
   buildPlan(): BuildScene[] {
-    // A lobby game (PUBG MOBILE, Free Fire) builds from the selected lobby's pages (28 Nov); nothing without one.
+    const port = this.deps.engine.port;
+    const host = this.obsPageHost();
+    const capture = this.deps.store.data.obsCapture ?? null;
+    // A lobby game (PUBG MOBILE) builds from the selected lobby's pages; nothing without one.
     if (this.lobbyGame()) {
       const l = this.lobbies.selected;
       if (!l) return [];
       const ev = this.deps.store.data.events.find((e) => e.id === l.eventId) ?? null;
-      return planLobbyScenes({ port: this.deps.engine.port, code: l.code, sponsors: ev?.sponsors ?? [], host: this.obsPageHost() });
+      return planStandard({ pages: lobbyPages(port, l.code, host), sponsors: ev?.sponsors ?? [], capture });
     }
     const on = this.match ? onAir(this.match, this.eventOf(this.match)) : { talent: [], sponsors: [] };
-    return planScenes({ port: this.deps.engine.port, host: this.obsPageHost(), screens: this.setup.screens, talent: on.talent, sponsors: on.sponsors, slotWanted: (id) => this.slotWanted(id) });
+    return planStandard({ pages: matchPages(port, host, this.setup.screens), sponsors: on.sponsors, capture });
   }
 
   /** Why the last Add to OBS failed, until one succeeds (shown on the Scenes check, not only as a toast). */
@@ -1583,10 +1582,33 @@ export class Production extends EventEmitter {
     }
   }
 
-  async useSlotSource(slot: SlotId, source: string) {
-    const def = SCENE_KEYS.flatMap((k) => SCENES[k].slots).find((x) => x.id === slot);
-    if (!def) throw new Error('Unknown source slot.');
-    await this.deps.obs.useSource(def.scene, source);
+  /** The game picture: an existing OBS capture input, remembered per PC. Air never creates or edits the input. */
+  async obsPickCapture(name: string | null) {
+    const data = this.deps.store.data;
+    if (name === null) delete data.obsCapture;
+    else {
+      const pick = validCapturePick(name);
+      if (!pick) throw new Error('Choose one of the capture sources OBS lists.');
+      if (this.deps.obs.status.state !== 'connected') throw new Error('Connect OBS first, then pick your game picture.');
+      if (!this.deps.obs.status.captures.some((c) => c.name === pick)) throw new Error(`OBS has no capture source called “${pick}”. Pick one from the list.`);
+      data.obsCapture = pick;
+    }
+    this.deps.store.save();
+    // Once the scenes are in OBS the pick goes into Live now (nothing is rebuilt while OBS streams or records).
+    if (this.deps.obs.connected && this.snapshot().obs.missingScenes.length === 0) await this.installGraphics().catch(() => {});
+    this.emit('change');
+  }
+
+  /** What Tidy up would remove from OBS now. Nothing is changed. */
+  obsTidyPlan(): Promise<TidyPlan> { return this.deps.obs.tidyPlan(this.deps.store.data.owned); }
+
+  /** Removes the old Air scenes and sources, planned again from OBS as it is now. */
+  async obsTidy(): Promise<TidyPlan> {
+    const data = this.deps.store.data;
+    const plan = await this.deps.obs.tidy(data.owned, (owned) => { data.owned = owned; this.deps.store.save(); });
+    this.log.add(`OBS tidied · ${plan.scenes.length} scenes, ${plan.inputs.length} sources removed`);
+    this.emit('change');
+    return plan;
   }
 
   /** F3: saves the last moments to OBS's replay buffer. Air does not switch scenes to play it. */
@@ -2077,9 +2099,12 @@ export class Production extends EventEmitter {
       const o = status?.outputs.find((x) => x.id === s.outputId);
       return { screenId: s.id, title: s.title, overlay: s.overlay, url: `http://127.0.0.1:${engine.port}/o/${s.outputId}`, connections: o?.connections ?? 0, lastFrameAt: o?.lastFrameAt ?? null };
     });
-    const { missingScenes, missingSources, installed, sceneStatus } = this.lobbyGame()
-      ? obsSceneView(obs.status, this.buildPlan(), lobbySlotWanted, LOBBY_SCENE_KEYS)
-      : obsSceneView(obs.status, this.buildPlan(), (id) => this.slotWanted(id));
+    const { missingScenes, missingSources, installed, sceneStatus } = obsSceneView(obs.status, this.buildPlan());
+    const picked = this.deps.store.data.obsCapture ?? null;
+    const owned = this.deps.store.data.owned.scenes;
+    const tidy = obs.status.state === 'connected'
+      ? { scenes: obs.status.scenes.filter((n) => isOldScene(n) && owned[n]), inputs: Object.entries(obs.status.airInputs).filter(([n, k]) => isOldInput(n) && k === 'browser_source').map(([n]) => n) }
+      : { scenes: [], inputs: [] };
     const feedState = capture.state === 'live' && roomStatus?.lastFeedAt == null ? 'waiting' : capture.state;
     const snapshot: Snapshot = {
       seq: ++this.snapSeq,
@@ -2103,7 +2128,8 @@ export class Production extends EventEmitter {
         studioMode: obs.status.studioMode, programScene: obs.status.programScene, previewScene: obs.status.previewScene,
         transitions: obs.status.transitions.map((t) => ({ name: t.name, kind: t.kind })), transitionActive: obs.status.transitionActive,
         replay: { bufferActive: obs.status.replayBufferActive, busy: false },
-        installed, missingScenes, missingSources, installError: installed ? null : this.installError, scenes: sceneStatus, sceneNames: obs.status.scenes, videoInputs: obs.status.videoInputs,
+        installed, missingScenes, missingSources, installError: installed ? null : this.installError, scenes: sceneStatus, sceneNames: obs.status.scenes, captures: obs.status.captures,
+        capture: { picked, state: captureState(picked, obs.status.state === 'connected', obs.status.captures) }, tidy,
       },
       outputs,
       testRound: { running: roomStatus?.testRound.running ?? false, startedAt: roomStatus?.testRound.startedAt ?? null, durationMs: roomStatus?.testRound.durationMs ?? 0, speed: roomStatus?.testRound.speed ?? 1, fromMs: roomStatus?.testRound.fromMs ?? 0 },

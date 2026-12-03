@@ -11,6 +11,7 @@ import { ownScreen, ownScreenId } from '../shared/own-graphics.ts';
 import type { Match, Screen, Setup } from '../shared/api.ts';
 import { emptyOwned, type Owned } from './scene-build.ts';
 import type { SceneKey } from '../shared/scenes.ts';
+import { validCapturePick } from '../shared/obs-capture.ts';
 import type { SavedRundown } from './autopilot/rundown.ts';
 import type { SavedEsportra } from './esportra.ts';
 import type { EventInfo } from '../shared/model.ts';
@@ -41,6 +42,8 @@ export interface Saved {
   brAutopilot?: Record<string, import('./br-autopilot.ts').SavedAutopilot>;
   lobbyShown?: Record<string, string | null>;
   owned: Owned;
+  /** The game picture for ESPORTRA · Live (3 Dec): the name of an existing OBS capture input, remembered per PC. Air never edits that input. */
+  obsCapture?: string;
   enginePort: number;
   /** The producer's rundown rows, per match (older saves hold edits and are migrated). Whether autopilot is on is never saved. */
   rundown?: Record<string, SavedRundown>;
@@ -277,6 +280,10 @@ export class Store {
     setup.screens.push(...(this.data.ownGraphics ?? []).map((g) => ownScreen(g, known.get(ownScreenId(g.id))?.enabled ?? false)));
     setup.obs = { host: setup.obs?.host ?? '127.0.0.1', port: setup.obs?.port ?? 4455, stinger: setup.obs?.stinger ?? null };
     if (!this.data.owned || typeof this.data.owned !== 'object' || !('scenes' in this.data.owned)) this.data.owned = emptyOwned();
+    // The OBS layout is the Standard template (3 Dec): saves from the earlier layout (Gameplay, Desk, Replay, slots, camera
+    // scenes) still load. What Air recorded for those scenes is kept so Tidy up knows they are Air's; they produce nothing.
+    const pick = validCapturePick(this.data.obsCapture);
+    if (pick) this.data.obsCapture = pick; else delete this.data.obsCapture;
     // Valorant draws its own killfeed, observer card and minimap; Air no longer offers them.
     for (const k of ['killfeed', 'observed', 'minimap']) delete setup.hud[k];
     // Match v2: game, lineups, event and sponsors live on the match (they used to be production-wide).

@@ -83,7 +83,7 @@ export function PersonEditor({ s, run, event, person, close }: { s: Snapshot; ru
       {kind === 'obs' && (
         <label className="field"><span>OBS source</span>
           <input value={source} onChange={(e) => setSource(e.target.value)} list="obs-video-inputs" maxLength={120} placeholder="e.g. Desk cam 2" />
-          <datalist id="obs-video-inputs">{s.obs.videoInputs.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="obs-video-inputs">{s.obs.captures.map((c) => <option key={c.name} value={c.name} />)}</datalist>
         </label>
       )}
       {kind === 'none' && <span className="muted">Their photo is shown wherever their camera would be.</span>}

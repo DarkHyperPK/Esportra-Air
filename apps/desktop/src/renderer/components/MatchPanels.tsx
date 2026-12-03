@@ -7,13 +7,9 @@ import { ROLE_NAME, TIER_NAME, onAir } from '../../shared/model.ts';
 import { air } from '../bridge.ts';
 import type { PageProps } from '../App.tsx';
 import type { EventView } from '../screens/EventsScreen.tsx';
-import { ScenesScreen } from '../screens/ScenesScreen.tsx';
-import { OutputsScreen } from '../screens/OutputsScreen.tsx';
-import { ObsConnection } from '../screens/SettingsScreen.tsx';
 import { PlayerEditor, Switch, cameraText } from './Editors.tsx';
 import { LibPlayerEditor, LibTeamEditor } from './TeamEditors.tsx';
 import { imageUrl } from './MatchEditors.tsx';
-import { VmixPanel } from './VmixPanel.tsx';
 
 /** A team's logo at its own shape, or its tag in its colour; never boxed. */
 export function TeamMark({ s, team, size }: { s: Snapshot; team: Team; size: number }) {
@@ -27,28 +23,6 @@ export function Face({ s, photo, name, size }: { s: Snapshot; photo: string; nam
   return photo
     ? <img className="portrait" src={imageUrl(s, photo)} alt="" style={{ width: size, height: size }} />
     : <span className="portrait initials" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase() || '?'}</span>;
-}
-
-/** OBS for this match: the connection, the scenes Air adds, and the browser sources it serves. */
-export function ObsStep(props: Pick<PageProps, 's' | 'run' | 'go'>) {
-  const { s, run } = props;
-  const page = { ...props, askCapture: () => {}, openFix: () => {}, openCasters: () => {}, openSignIn: () => {} } as PageProps;
-  const connected = s.obs.state === 'connected';
-  const [changing, setChanging] = useState(false);
-  return (
-    <div className="stack" style={{ gap: 18 }}>
-      <div className="between">
-        <div><h2 className="title-md">OBS</h2><p className="muted t-sm">Air adds its own scenes to OBS and reads which one is on air. You switch scenes yourself; Air never does.</p></div>
-        <button className={`btn ${s.obs.installed ? '' : 'primary'}`} disabled={!connected} onClick={() => void run(() => air.installGraphics())}>{s.obs.installed ? 'Rebuild scenes' : 'Add all to OBS'}</button>
-      </div>
-      {connected && !changing
-        ? <div className="li check-row"><i className="dot ok" aria-label="ok" /><span><b>Connected to OBS Studio {s.obs.version}</b><br /><span className="muted t-sm">{s.setup.obs.host}:{s.setup.obs.port} · scene collection {s.obs.collection ?? '—'}</span></span><button className="btn quiet small" onClick={() => setChanging(true)}>Change</button></div>
-        : <ObsConnection s={s} run={run} />}
-      {connected && <ScenesScreen {...page} embedded />}
-      {connected && <><h3 className="title-sm">Browser sources</h3><OutputsScreen {...page} embedded /></>}
-      <VmixPanel s={s} run={run} />
-    </div>
-  );
 }
 
 export function MatchTeams({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {

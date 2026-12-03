@@ -5,13 +5,12 @@
 import { useEffect, useState } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
 import { firstToArm, isOnAir, sheetOf, subjectOf } from '../../shared/show-status.ts';
-import { SCENE_KEYS, LOBBY_SCENE_KEYS, SCENES, shortName } from '../../shared/scenes.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
 import { Switch } from './Editors.tsx';
+import { ObsSetup } from './ObsSetup.tsx';
 
-const STREAMING = /Stop streaming and recording/;
 const KEY = 'air.onair.since';
 
 const read = (): number | null => { try { const v = Number(localStorage.getItem(KEY)); return v > 0 ? v : null; } catch { return null; } };
@@ -34,36 +33,30 @@ function Tick({ done }: { done: boolean }) {
   return <span className={`sheet-tick ${done ? 'done' : ''}`} aria-label={done ? 'Done' : 'Not yet'}>{done ? '✓' : ''}</span>;
 }
 
-export function GoLiveSheet({ s, run, close, openLive, connectObs }: { s: Snapshot; run: Run; close: () => void; openLive: () => void; connectObs: () => void }) {
+export function GoLiveSheet({ s, run, close, openLive }: { s: Snapshot; run: Run; close: () => void; openLive: () => void }) {
   const ref = useEscape(close);
   const sub = subjectOf(s);
   const onAir = isOnAir(s);
-  const connected = s.obs.state === 'connected';
   // Nothing is on until the producer says so: consent starts off, and so does autopilot for a match.
   const [allow, setAllow] = useState(false);
-  const [toObs, setToObs] = useState(connected);
   const [autopilot, setAutopilot] = useState(sub?.lobby ? sub.lobby.show?.autopilot ?? true : false);
   const [host, setHost] = useState(s.pcob.host);
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const clock = useOnAirClock(s);
-  const sheet = sheetOf(s, { allow, toObs, autopilot });
-  const scenes = (sub?.lobby ? LOBBY_SCENE_KEYS : SCENE_KEYS).map((k) => shortName(SCENES[k].name)).join(', ');
+  const sheet = sheetOf(s, { allow, autopilot });
   const game = s.game?.name ?? '';
 
   const start = async () => {
     if (!sub) return;
     setBusy(true);
     const ok = await run(async () => {
-      // 1. The scenes in OBS (optional). While OBS streams Air cannot rebuild; scenes already there are kept.
-      if (toObs && connected) {
-        try { await air.installGraphics(); } catch (e) { if (!(STREAMING.test((e as Error).message) && s.obs.installed)) throw e; }
-      }
+      // The scenes in OBS are set up in the OBS row above (Start show never builds or changes them).
       if (sub.lobby) {
-        // 2. Game data, only with the switch on (the observer PC's address stays on this network).
+        // 1. Game data, only with the switch on (the observer PC's address stays on this network).
         if (allow && s.pcob.state === 'off') await air.pcobConnect(host, true);
         await air.lobbyShow(sub.lobby.id, { autopilot });
-        // 3. The first match: arming selects the lobby, and the feed writes into the armed match only.
+        // 2. The first match: arming selects the lobby, and the feed writes into the armed match only.
         const first = firstToArm(sub.lobby);
         if (first && !first.armed) await air.lobbyArm(sub.lobby.id, first.game.id!);
         else await air.lobbySelect(sub.lobby.id);
@@ -101,7 +94,7 @@ export function GoLiveSheet({ s, run, close, openLive, connectObs }: { s: Snapsh
         {sub && onAir && (
           <div className="stack" style={{ gap: 14 }}>
             <div className="sheet-air" role="status"><i className="dot bad" /> <b>On air</b>{clock.since && <span className="mono"> since {new Date(clock.since).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {clock.text}</span>}</div>
-            <p className="muted t-sm">{sub.lobby ? `Game data ${s.pcob.state === 'live' ? 'reading' : 'connected'}` : `Game data ${s.feed.state === 'live' ? 'reading' : 'waiting for the game'}`}{s.obs.installed ? ' · Scenes built' : ''}{sub.lobby && firstToArm(sub.lobby)?.armed ? ` · Match ${firstToArm(sub.lobby)!.game.n} armed` : ''}</p>
+            <p className="muted t-sm">{sub.lobby ? `Game data ${s.pcob.state === 'live' ? 'reading' : 'connected'}` : `Game data ${s.feed.state === 'live' ? 'reading' : 'waiting for the game'}`}{s.obs.installed ? ' · OBS scenes ready' : ''}{sub.lobby && firstToArm(sub.lobby)?.armed ? ` · Match ${firstToArm(sub.lobby)!.game.n} armed` : ''}</p>
             <div className="row-gap">
               <button className="btn primary" onClick={openLive}>Open Live</button>
               <span className="grow" />
@@ -122,15 +115,7 @@ export function GoLiveSheet({ s, run, close, openLive, connectObs }: { s: Snapsh
                 </span>
                 <span className="sheet-ctl"><span className="t-sm muted">Allow</span><Switch on={allow} label="Allow game data" onChange={setAllow} /></span>
               </div>
-              <div className="sheet-row">
-                <Tick done={row('scenes')?.done ?? false} />
-                <span className="sheet-main"><b>Scenes</b> <span className="faint t-xs">Optional</span><span className="muted t-sm">{row('scenes')?.detail}{connected && !s.obs.installed ? ` ESPORTRA · ${scenes}.` : ''}</span></span>
-                <span className="sheet-ctl">
-                  {!connected ? <button className="btn small" onClick={connectObs}>Connect OBS</button>
-                    : s.obs.installed ? <button className="btn small" disabled={busy} onClick={() => void run(async () => air.installGraphics())}>Rebuild</button>
-                      : <Switch on={toObs} label="Add Air’s scenes to OBS" onChange={setToObs} />}
-                </span>
-              </div>
+              <ObsSetup s={s} run={run} />
               <div className="sheet-row">
                 <Tick done={row('first')?.done ?? false} />
                 <span className="sheet-main"><b>First match</b><span className="muted t-sm">{row('first')?.detail}</span></span>
@@ -146,7 +131,7 @@ export function GoLiveSheet({ s, run, close, openLive, connectObs }: { s: Snapsh
             </div>
             {sheet.why && <div className="notice warn t-sm" role="status">{sheet.why}</div>}
             <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
-            <p className="faint t-xs center">Air never streams or switches scenes. Prefer your own scenes? Copy each source from Rundown or Live › Sources.</p>
+            <p className="faint t-xs center">Air never streams or switches scenes.</p>
           </>
         )}
       </div>

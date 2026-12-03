@@ -12,9 +12,8 @@ import { air } from '../bridge.ts';
 import type { PageProps, Run } from '../App.tsx';
 import { EventBranding, EventLogo, EventTalent } from './EventScreen.tsx';
 import { DevicesScreen } from './DevicesScreen.tsx';
-import { ObsConnection } from './SettingsScreen.tsx';
 import { Results, LobbyTeamsPanel } from './LobbyScreen.tsx';
-import { MatchTalent, MatchTeams, ObsStep } from '../components/MatchPanels.tsx';
+import { MatchTalent, MatchTeams } from '../components/MatchPanels.tsx';
 import { MatchData, VetoTab } from '../components/MatchData.tsx';
 import { Rundown } from '../components/Rundown.tsx';
 import { RehearsePanel } from '../components/Rehearse.tsx';
@@ -25,8 +24,7 @@ import { EsportraStage, StageChip } from '../components/br-prep/EsportraStage.ts
 import { StartCards } from '../components/br-prep/StartCards.tsx';
 import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
 import { PcobBody } from '../components/PcobPanel.tsx';
-import { ObsScenesCheck } from '../components/ObsScenesCheck.tsx';
-import { VmixPanel } from '../components/VmixPanel.tsx';
+import { ObsMore, ObsSetup } from '../components/ObsSetup.tsx';
 import { BrRundown } from '../components/BrRundown.tsx';
 import { BrInsights } from '../components/BrInsights.tsx';
 import { RunSheet } from '../components/br-run/RunSheet.tsx';
@@ -225,7 +223,7 @@ function PanelBody({ panel, s, run, go, askCapture, openFix, openSignIn, event, 
     case 'setup':
       return lobby ? <LobbySetup s={s} run={run} lobby={lobby} goTeams={() => set('teams')} /> : <MatchSetup s={s} run={run} />;
     case 'connect':
-      return <Connect s={s} run={run} askCapture={askCapture} lobby={lobby} openObs={() => set('obs')} openDevices={() => set('devices')} />;
+      return <Connect s={s} run={run} askCapture={askCapture} lobby={lobby} openDevices={() => set('devices')} />;
     case 'golive': {
       const on = isOnAir(s);
       return (
@@ -255,8 +253,8 @@ function PanelBody({ panel, s, run, go, askCapture, openFix, openSignIn, event, 
     case 'rehearse': return <><Head title="Rehearse" /><RehearsePanel s={s} run={run} focus={command?.screen ?? null} /></>;
     case 'obs':
       return lobby
-        ? <><Head title="OBS and vMix" help="Viewers only see Air’s graphics once they are in OBS or vMix. Air adds its scenes for you, never switches them." /><LobbyObs s={s} run={run} lobby={lobby} /></>
-        : <><Head title="OBS and vMix" /><ObsStep s={s} run={run} go={go} /></>;
+        ? <><Head title="OBS and vMix" help="Rarely needed: Go live sets OBS or vMix up for you. Viewers only see Air’s graphics once they are in OBS or vMix; Air never switches your scenes." /><ObsMore s={s} run={run} /></>
+        : <><Head title="OBS and vMix" help="Rarely needed: Go live sets OBS or vMix up for you. Viewers only see Air’s graphics once they are in OBS or vMix; Air never switches your scenes." /><ObsMore s={s} run={run} /></>;
     case 'stage': return <EsportraStage s={s} run={run} eventId={event.id} back={() => set(null)} openSignIn={openSignIn} />;
     case 'files':
       return <><Head title="Event files" help="One file holds the whole event: its matches or lobbies, results, teams, looks and pictures." /><div className="row-gap"><EventFileMenu eventId={event.id} run={run} /><OpenEventFile run={run} /></div></>;
@@ -301,20 +299,8 @@ function LobbySetup({ s, run, lobby, goTeams }: { s: Snapshot; run: Run; lobby: 
   );
 }
 
-/** What OBS or vMix needs for a lobby: connection, Air's scenes, and the vMix pages. */
-function LobbyObs({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Lobby }) {
-  return (
-    <div className="stack" style={{ gap: 16 }}>
-      {s.obs.state !== 'connected' && <ObsConnection s={s} run={run} />}
-      <ObsScenesCheck s={s} run={run} lobby={lobby} />
-      <VmixPanel s={s} run={run} />
-    </div>
-  );
-}
-
 /** Connect: game data and consent, OBS or vMix (optional), the roster check. */
-function Connect({ s, run, askCapture, lobby, openObs, openDevices }: { s: Snapshot; run: Run; askCapture: () => void; lobby: Lobby | null; openObs: () => void; openDevices: () => void }) {
-  const obsOn = s.obs.state === 'connected';
+function Connect({ s, run, askCapture, lobby, openDevices }: { s: Snapshot; run: Run; askCapture: () => void; lobby: Lobby | null; openDevices: () => void }) {
   const reading = s.feed.state === 'live' || s.feed.state === 'waiting';
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -330,11 +316,9 @@ function Connect({ s, run, askCapture, lobby, openObs, openDevices }: { s: Snaps
             </>
           )}
         </section>
-        <section className="stack" style={{ gap: 10 }} aria-label="Scenes">
+        <section className="stack" style={{ gap: 10, gridColumn: '1 / -1' }} aria-label="Scenes">
           <span className="cap">Scenes <span className="faint">Optional</span></span>
-          <div className="row-gap between"><span>OBS</span><span className={`state ${obsOn ? 'ok' : ''}`}><i className={`dot ${obsOn ? 'ok' : 'off'}`} />{obsOn ? 'Connected' : 'Not connected'}</span></div>
-          <div className="row-gap between"><span className="muted t-sm">Air’s scenes</span><span className={`state ${s.obs.installed ? 'ok' : ''}`}>{s.obs.installed ? 'Built' : 'Not built'}</span></div>
-          <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={openObs}>Open scenes</button>
+          <ObsSetup s={s} run={run} />
         </section>
         {lobby && (
           <section className="stack" style={{ gap: 10 }} aria-label="Roster check">

@@ -234,7 +234,7 @@ export function App() {
       {help && <ShortcutsDialog s={s} close={() => setHelp(false)} manual={() => { setHelp(false); go('help'); }} />}
       {tplEdit && <TemplateEditor key={JSON.stringify(tplEdit)} s={s} run={run} start={tplEdit} close={() => setTplEdit(null)} />}
       {newShowOpen && <NewShowDialog s={s} run={run} close={() => setNewShowOpen(false)} opened={(id) => { if (id) { setPage('event'); setEventView({ id, tab: 'matches' }); } }} />}
-      {goLiveOpen && <GoLiveSheet s={s} run={run} close={() => setGoLiveOpen(false)} openLive={() => { setGoLiveOpen(false); setPage('console'); }} connectObs={() => { setGoLiveOpen(false); openPanel('obs'); }} />}
+      {goLiveOpen && <GoLiveSheet s={s} run={run} close={() => setGoLiveOpen(false)} openLive={() => { setGoLiveOpen(false); setPage('console'); }} />}
       <Toasts list={toasts} dismiss={dismiss} />
     </div>
   );

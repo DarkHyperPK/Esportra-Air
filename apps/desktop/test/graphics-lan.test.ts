@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EngineSupervisor, type ChildHandle } from '../src/main/engine-supervisor.ts';
-import { planLobbyScenes, planScenes } from '../src/main/scene-plan.ts';
+import { planStandard, matchPages, lobbyPages } from '../src/main/scene-plan.ts';
 import { browserSource } from '../src/shared/browser-source.ts';
 import { pageHost, GRAPHICS_LAN_OFF } from '../src/shared/graphics-lan.ts';
 import { lobbyPage } from '../src/shared/br-screens.ts';
@@ -92,13 +92,13 @@ test('page addresses use the network address only while the setting is on', () =
 });
 
 test('OBS scenes for another PC load the network address', () => {
-  const urls = (plan: ReturnType<typeof planLobbyScenes>) => plan.flatMap((s) => s.sources).filter((x) => x.kind !== 'media').map((x) => x.url);
-  assert.ok(urls(planLobbyScenes({ port: 5300, code: 'L1', sponsors: [] })).every((u) => u.startsWith('http://127.0.0.1:5300/')));
-  const lan = urls(planLobbyScenes({ port: 5300, code: 'L1', sponsors: [], host: '192.168.1.5' }));
-  assert.ok(lan.length > 0 && lan.every((u) => u.startsWith('http://192.168.1.5:5300/')), lan.join());
+  const urls = (plan: ReturnType<typeof planStandard>) => plan.flatMap((s) => s.sources).filter((x) => x.kind !== 'media').map((x) => x.url);
+  assert.ok(urls(planStandard({ pages: lobbyPages(5300, 'L1'), sponsors: [], capture: null })).every((u) => u.startsWith('http://127.0.0.1:5300/')));
+  const lan = urls(planStandard({ pages: lobbyPages(5300, 'L1', '192.168.1.5'), sponsors: [], capture: null }));
+  assert.ok(lan.length === 4 && lan.every((u) => u.startsWith('http://192.168.1.5:5300/')), lan.join());
   const screens = [{ id: 'fullscreen', outputId: 'out-1', hosted: true, enabled: true }] as unknown as Screen[];
-  const match = planScenes({ port: 5300, host: '192.168.1.5', screens, talent: [], sponsors: [], slotWanted: () => false });
-  assert.ok(match.flatMap((s) => s.sources).some((x) => x.url?.startsWith('http://192.168.1.5:5300/o/')));
+  const match = urls(planStandard({ pages: matchPages(5300, '192.168.1.5', screens), sponsors: [], capture: null }));
+  assert.ok(match.some((u) => u.startsWith('http://192.168.1.5:5300/o/')));
 });
 
 // With the real engine and Production (needs the release engine build).

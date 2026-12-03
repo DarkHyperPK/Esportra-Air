@@ -6,7 +6,9 @@
 
 import { EventEmitter } from 'node:events';
 import type { ObsSocket } from './obs-types.ts';
-import { buildScenes, readSlots, type BuildScene, type Owned } from './scene-build.ts';
+import { buildScenes, type BuildScene, type Owned } from './scene-build.ts';
+import { tidyPlanOf, tidyUp, type TidyPlan } from './obs-tidy.ts';
+import { captureInputs, type CaptureInput } from '../shared/obs-capture.ts';
 import { isAirName } from '../shared/scenes.ts';
 
 export type { ObsSocket } from './obs-types.ts';
@@ -27,24 +29,24 @@ export interface ObsStatus {
   programScene: string | null;
   previewScene: string | null;
   scenes: string[];
-  videoInputs: string[];
+  /** The capture inputs OBS has (game, window, display, capture card or camera): the choices for the game picture. */
+  captures: CaptureInput[];
+  /** Inputs named like Air's (name → OBS kind), to notice old ones Tidy up can remove. */
+  airInputs: Record<string, string>;
   transitions: TransitionInfo[];
   currentTransition: string | null;
   transitionActive: boolean;
   replayBufferActive: boolean | null;
-  /** First source in each watched slot scene (null while empty). */
-  slots: Record<string, string | null>;
   /** What is inside each of Air's own scenes (source names), to notice what changed in OBS since Air built them. */
   items: Record<string, string[]>;
 }
 
-const AUDIO_OR_BROWSER = /audio|wasapi|pulse|alsa|coreaudio|browser_source/i;
 const KINDS: Record<string, TransitionKind> = { cut_transition: 'cut', fade_transition: 'fade', obs_stinger_transition: 'stinger' };
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 10000];
 
 const initial = (): ObsStatus => ({
   state: 'disconnected', error: null, version: null, collection: null, studioMode: false, programScene: null, previewScene: null,
-  scenes: [], videoInputs: [], transitions: [], currentTransition: null, transitionActive: false, replayBufferActive: null, slots: {}, items: {},
+  scenes: [], captures: [], airInputs: {}, transitions: [], currentTransition: null, transitionActive: false, replayBufferActive: null, items: {},
 });
 
 const SETTINGS = 'OBS › Tools › WebSocket Server Settings';
@@ -67,7 +69,6 @@ export class ObsLink extends EventEmitter {
   private socket: ObsSocket | null = null;
   private readonly create: () => ObsSocket;
   private args: { host: string; port: number; password: string } | null = null;
-  private watched: string[] = [];
   private airScenes: string[] = [];
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -93,11 +94,6 @@ export class ObsLink extends EventEmitter {
   /** Air's own scenes, whose contents are read on every refresh (drift: something removed in OBS). */
   watchScenes(sceneNames: string[]) {
     this.airScenes = sceneNames;
-  }
-
-  /** Slot scenes whose contents Air watches (to turn "Add your source" into the real name). */
-  watchSlots(sceneNames: string[]) {
-    this.watched = sceneNames;
   }
 
   async connect(host: string, port: number, password: string) {
@@ -188,7 +184,6 @@ export class ObsLink extends EventEmitter {
       ]);
       const studioMode = !!studio?.studioModeEnabled;
       const preview = studioMode ? await call('GetCurrentPreviewScene') : null;
-      const slots = await readSlots(socket, this.watched);
       const present = new Set((scenes?.scenes ?? []).map((x: { sceneName: string }) => x.sceneName));
       const items: Record<string, string[]> = {};
       await Promise.all(this.airScenes.filter((n) => present.has(n)).map(async (n) => {
@@ -201,14 +196,12 @@ export class ObsLink extends EventEmitter {
         studioMode,
         collection: collections?.currentSceneCollectionName ?? null,
         scenes: (scenes?.scenes ?? []).map((s: { sceneName: string }) => s.sceneName),
-        videoInputs: (inputs?.inputs ?? [])
-          .filter((i: { inputName: string; inputKind: string }) => !AUDIO_OR_BROWSER.test(i.inputKind) && !isAirName(i.inputName))
-          .map((i: { inputName: string }) => i.inputName),
+        captures: captureInputs(inputs?.inputs ?? []).filter((c) => !isAirName(c.name)),
+        airInputs: Object.fromEntries((inputs?.inputs ?? []).filter((i: { inputName: string }) => isAirName(i.inputName)).map((i: { inputName: string; inputKind: string }) => [i.inputName, i.inputKind])),
         transitions: (transitions?.transitions ?? []).map((t: { transitionName: string; transitionKind: string }) => ({ name: t.transitionName, kind: KINDS[t.transitionKind] ?? 'other' })),
         currentTransition: transitions?.currentSceneTransitionName ?? null,
         // OBS answers 604 when its replay buffer is not configured; that reads as unavailable.
         replayBufferActive: replay ? !!replay.outputActive : null,
-        slots,
         items,
       });
     } catch {
@@ -230,19 +223,23 @@ export class ObsLink extends EventEmitter {
 
   async build(scenes: BuildScene[], owned: Owned, saveOwned: (owned: Owned) => void) {
     if (!this.socket) throw new Error('Connect to OBS first.');
-    this.watchSlots(scenes.flatMap((s) => s.slots.map((slot) => slot.sceneName)));
     const result = await buildScenes({ socket: this.socket, scenes, owned, saveOwned });
     await this.refresh();
     return result;
   }
 
-  /** Puts an existing OBS source into a slot scene (the in-app shortcut for "add your source"). */
-  async useSource(slotScene: string, source: string) {
+  /** What Tidy up would remove, read from OBS now. */
+  async tidyPlan(owned: Owned): Promise<TidyPlan> {
     if (!this.socket) throw new Error('Connect to OBS first.');
-    if (!this.status.videoInputs.includes(source)) throw new Error(`“${source}” is not an available video source in OBS.`);
-    if (!this.status.scenes.includes(slotScene)) throw new Error('Add the Esportra scenes to OBS first.');
-    await this.socket.call('CreateSceneItem', { sceneName: slotScene, sourceName: source, sceneItemEnabled: true });
+    return tidyPlanOf(this.socket, owned);
+  }
+
+  /** Removes the old Air scenes and sources the plan lists (and nothing else). */
+  async tidy(owned: Owned, saveOwned: (owned: Owned) => void): Promise<TidyPlan> {
+    if (!this.socket) throw new Error('Connect to OBS first.');
+    const plan = await tidyUp({ socket: this.socket, owned, saveOwned });
     await this.refresh();
+    return plan;
   }
 
   // ── monitors ──

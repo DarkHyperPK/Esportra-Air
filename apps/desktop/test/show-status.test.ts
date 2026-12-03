@@ -67,15 +67,15 @@ test('the top bar button counts ready cards and turns into On air', () => {
 
 test('Go live sheet: nothing starts by itself, and the first match is chosen', () => {
   const s = snap({ match: matchOf(true) });
-  const off = sheetOf(s, { allow: false, toObs: false, autopilot: false });
+  const off = sheetOf(s, { allow: false, autopilot: false });
   assert.equal(off.rows.find((r) => r.id === 'data')!.done, false, 'consent not given');
   assert.equal(off.canStart, true, 'Start show stays pressable: the producer may start without game data yet');
-  assert.equal(sheetOf(s, { allow: true, toObs: false, autopilot: false }).rows.find((r) => r.id === 'data')!.done, true);
-  assert.equal(sheetOf(snap({ match: matchOf(true), engine: { state: 'failed' } }), { allow: true, toObs: false, autopilot: false }).canStart, false);
+  assert.equal(sheetOf(s, { allow: true, autopilot: false }).rows.find((r) => r.id === 'data')!.done, true);
+  assert.equal(sheetOf(snap({ match: matchOf(true), engine: { state: 'failed' } }), { allow: true, autopilot: false }).canStart, false);
   const p = snap({ game: gameOf('pubgm'), lobbies: [lobbyOf()], selectedLobbyId: 'l1' });
   assert.equal(firstToArm(p.lobbies[0])!.game.n, 1);
-  assert.match(sheetOf(p, { allow: true, toObs: false, autopilot: true }).rows.find((r) => r.id === 'first')!.detail, /Match 1/);
-  assert.equal(sheetOf(snap({ ...p, control: 'companion' }), { allow: true, toObs: false, autopilot: true }).rows.some((r) => r.id === 'autopilot'), false);
+  assert.match(sheetOf(p, { allow: true, autopilot: true }).rows.find((r) => r.id === 'first')!.detail, /Match 1/);
+  assert.equal(sheetOf(snap({ ...p, control: 'companion' }), { allow: true, autopilot: true }).rows.some((r) => r.id === 'autopilot'), false);
 });
 
 test('Shows home lists every event with its game, from all matches and lobbies', () => {

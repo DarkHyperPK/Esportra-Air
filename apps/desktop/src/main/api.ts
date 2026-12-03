@@ -215,9 +215,11 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'rundownStartFrom': p.rundownStartFrom(a[0]); break;
     case 'setControl': await p.setControl(a[0]); break;
     case 'companionRenewKey': p.companionRenewKey(); break;
-    case 'useSlotSource': await p.useSlotSource(a[0], String(a[1])); break;
     case 'monitor': p.setMonitoring(a[0] === true); return;
     case 'installGraphics': await p.installGraphics(); break;
+    case 'obsPickCapture': await p.obsPickCapture(a[0] ?? null); break;
+    case 'obsTidyPlan': return p.obsTidyPlan();
+    case 'obsTidy': return p.obsTidy();
     case 'startCapture':
       if (a[0]?.consent !== true) throw new Error('Read and accept the capture notice first.');
       p.startCapture();

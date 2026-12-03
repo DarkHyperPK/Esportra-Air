@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { VmixLink, type VmixContext } from '../src/main/vmix.ts';
-import { planLobbyScenes, vmixPages } from '../src/main/scene-plan.ts';
+import { planStandard, lobbyPages, vmixPages } from '../src/main/scene-plan.ts';
 import { VMIX_FUNCTIONS, parseVmixInputs, vmixAddress, type SavedVmix, type VmixPage } from '../src/shared/vmix.ts';
 import { FakeVmix } from '../dev/fake-vmix.ts';
 
-const pagesFor = (code: string, port = 5300): VmixPage[] => vmixPages(planLobbyScenes({ port, code, sponsors: [{ id: 's', name: 'S', logo: '', line: '', tier: 'title', video: '/clip.mp4' } as never] }));
+const pagesFor = (code: string, port = 5300): VmixPage[] => vmixPages(planStandard({ pages: lobbyPages(port, code), capture: null, sponsors: [{ id: 's', name: 'S', logo: '', line: '', tier: 'title', video: '/clip.mp4' } as never] }));
 
 const rigs: Array<() => Promise<void>> = [];
 after(async () => { for (const d of rigs) await d(); });
@@ -37,7 +37,7 @@ test('reads the documented XML: key, number, type and title; browser inputs foun
 });
 
 test('the pages are the OBS plan’s browser sources, without sponsor videos', () => {
-  const plan = planLobbyScenes({ port: 5300, code: 'AAAA', sponsors: [{ id: 's', name: 'S', logo: '', line: '', tier: 'title', video: '/clip.mp4' } as never] });
+  const plan = planStandard({ pages: lobbyPages(5300, 'AAAA'), capture: null, sponsors: [{ id: 's', name: 'S', logo: '', line: '', tier: 'title', video: '/clip.mp4' } as never] });
   const pages = vmixPages(plan);
   const sources = plan.flatMap((s) => s.sources).filter((x) => x.kind !== 'media');
   assert.deepEqual(pages.map((p) => p.url), sources.map((x) => x.url));
