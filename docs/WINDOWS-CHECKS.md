@@ -66,6 +66,10 @@ Uses Esportra staging (`https://api-staging.esportra.com`), which has the live v
 - [ ] Close map keeps the map's record. With map 2 live, pick map 1's record: Map result (A) and Map breakdown (N) show map 1.
 - [ ] Player of the map and Matchup: pick players and tick stats; the graphic follows.
 - [ ] Champion (J) after the series.
+- [ ] **Go live:** the top-bar button opens one sheet. Nothing starts until you tick Allow game data and press Start show; it never streams, records or switches a scene. Stop show stops game data.
+- [ ] **Next map:** when a map ends, Live shows Next map (the map from the veto). Pressing it takes any full-screen graphic off; the map's record and the series stay.
+- [ ] **Next match:** when the series is won, Live shows Next match (the event's next scheduled match). While game data runs it says Stop game data first; after stopping, it selects the match and the first match keeps its records.
+- [ ] **A Valorant show and a PUBG MOBILE show on the same day:** Shows lists both with their game chip. Opening the other game's show switches the game when nothing is live, and says Stop game data first when something is. Going back lands on the match or lobby you left.
 
 ## Timeout and sponsor spaces
 
@@ -106,7 +110,8 @@ Needs a licensed tournament with PCOB (PUBG MOBILE's PC observer client), OBS an
 - [ ] **Record:** switch on **Record game data** and keep it on for the whole first show. The file is in `Documents/Esportra Air recordings/`. Send it back; it settles the open PCOB questions.
 
 ### Preparation
-- [ ] **Import:** a CSV of teams and players with UIDs (Character IDs) and a pictures folder. Logos and photos match, and Teams/Players shows the UIDs.
+- [ ] **Add teams:** Quick team (one team with five rows of name, UID and role) and Add from a list (a .txt with the team at the left margin and its players indented, `name, UID, role`). The spreadsheet import is gone. Logos and photos are set in Teams/Players, which shows the UIDs.
+- [ ] **Next match and Close day:** on Live, Confirm arms the next match by itself. After a Disarm, **Next match** on the match strip arms the next scheduled match of the day, and only that one. While a match waits for Confirm it is shown but cannot be pressed. **Close day** on the strip opens the day's summary.
 - [ ] **Format:** generate the matches over the days with your points table. Readiness shows nothing under Needs you.
 - [ ] **Roster check:** in a scrim game, Live › Game data reads "N of M players placed by UID". Fix the rest with Use this UID.
 - [ ] **Esportra (optional):** Use a stage from Esportra brings the groups, schedule and points table. Teams arrive without UIDs; add them.

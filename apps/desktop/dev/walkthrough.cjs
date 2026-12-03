@@ -145,6 +145,10 @@ let failShot = async () => {};
     const owl = { name: 'Night Owls', tag: 'NWL', color: '#22d3ee', logo: await logo('#22d3ee') };
     const cr = { name: 'Crimson Five', tag: 'CRF', color: '#f43f5e', logo: await logo('#f43f5e') };
     await call('createMatch', { bestOf: 3, eventId, template: 'standard', stage: 'Playoffs', teams: [owl, cr], players });
+    // S6: a second match in the same event, so Next match has somewhere to go once this series is won. This one stays selected.
+    const first = (await call('snapshot')).match.id;
+    await call('createMatch', { bestOf: 3, eventId, template: 'standard', stage: 'Playoffs', teams: [{ name: 'Iron Wolves', tag: 'IRW', color: '#94a3b8', logo: '' }, { name: 'Solar Drift', tag: 'SOL', color: '#f59e0b', logo: '' }], players: [[], []] });
+    await call('selectMatch', first);
   }
   await page.getByText('Night Owls vs Crimson Five').first().waitFor();
   await shot('show-teams-made');
@@ -922,6 +926,93 @@ let failShot = async () => {};
   await page.locator('.settings-nav a', { hasText: 'Keyboard' }).click();
   await page.locator('.settings-nav a[aria-current="true"]', { hasText: 'Keyboard' }).waitFor();
   await shot('settings-nav');
+
+  // S6: Next map after a map ends, Next match once the series is won, and a Valorant and a PUBG MOBILE show on the same day.
+  {
+    const unlocked = async () => { for (let i = 0; i < 60 && (await call('snapshot')).gameLocked; i++) await page.waitForTimeout(200); };
+    await callWith('testRound', ['stop']);
+    await callWith('stopCapture');
+    await unlocked();
+    for (const close of await page.locator('.toast button').all()) await close.click().catch(() => {});
+    await call('newShow', { game: 'valorant', name: 'Night Cup' });
+    const cup = await call('snapshot');
+    const firstId = cup.match.id;
+    const eventId = cup.event.id;
+    await call('createMatch', { bestOf: 3, eventId, template: 'standard', teams: [{ name: 'Iron Wolves', tag: 'IRW', color: '#94a3b8', logo: '' }, { name: 'Solar Drift', tag: 'SOL', color: '#f59e0b', logo: '' }], players: [[], []] });
+    await call('selectMatch', firstId);
+    // Game data stays off while the maps are played in through the engine (the dev host's simulated capture would replay its own match over them).
+    await rail('Live');
+    const room = (await call('snapshot')).match.code;
+    const ingest = (body) => fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${room}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const score = (a, b) => ingest([{ info: { match_info: { match_score: JSON.stringify({ team_0: a, team_1: b }) } }, feature: 'match_info' }]);
+    const playTo = async (a, b) => { for (let i = 1; i <= Math.max(a, b); i++) { await score(Math.min(i, a), Math.min(i, b)); await page.waitForTimeout(50); } };
+    const next = page.getByRole('region', { name: 'Next', exact: true });
+    await score(0, 0);
+    await page.waitForTimeout(600);
+    if (await next.count()) throw new Error('Next shows before any map has ended');
+    // Map 1 ends 13-9: Next map. Pressing it takes any full-screen graphic off; records and series stay.
+    await playTo(13, 9);
+    await ingest([{ events: [{ name: 'match_end', data: '' }] }]);
+    await next.getByRole('button', { name: /^Next map/ }).waitFor();
+    await next.getByText(/Team A lead 1–0/).waitFor();
+    await next.getByText(/Map 2/).waitFor();
+    await shot('live-next-map');
+    await next.getByRole('button', { name: /^Next map/ }).click();
+    await page.getByText(/Next map · Map 2/).first().waitFor();
+    { const st = await call('snapshot'); if (st.mapRecords.maps.length !== 1 || st.readout.series[0] !== 1) throw new Error('Next map lost the map record or the series: ' + JSON.stringify([st.mapRecords.maps, st.readout.series])); }
+    // Map 2 begins (the card goes), then Night Owls win it 13-5: the series is over, Next match is the event's other match.
+    await ingest([{ events: [{ name: 'match_start', data: '' }] }]);
+    await score(0, 0);
+    await next.waitFor({ state: 'detached' });
+    await playTo(13, 5);
+    await ingest([{ events: [{ name: 'match_end', data: '' }] }]);
+    await next.getByText(/Team A win 2–0/).waitFor();
+    const go = next.getByRole('button', { name: /^Next match/ });
+    await go.getByText(/Iron Wolves vs Solar Drift/).waitFor();
+    // Game data starts, so switching match is refused: the button says so and nothing moves.
+    await call('startCapture', { consent: true });
+    await page.waitForFunction(() => document.querySelector('.next-game .next-go')?.disabled === true, null, { timeout: 8000 }).catch(() => { throw new Error('Next match must wait while game data runs'); });
+    await next.getByText(/Stop game data first/).waitFor();
+    await shot('live-next-match');
+    await callWith('stopCapture');
+    await unlocked();
+    await go.waitFor();
+    await page.waitForFunction(() => !document.querySelector('.next-game .next-go[disabled]'));
+    await go.click();
+    await page.getByText('Iron Wolves vs Solar Drift').first().waitFor();
+    if ((await call('snapshot')).match.teams[0].name !== 'Iron Wolves') throw new Error('Next match did not select the next match');
+    // Nothing was lost: the first match is as it was left, series won, both maps kept.
+    await call('selectMatch', firstId);
+    { const st = await call('snapshot'); if (st.mapRecords.maps.length !== 2 || !st.match.finishedAt) throw new Error('Next match lost records of the first match: ' + JSON.stringify(st.mapRecords.maps)); }
+    // A PUBG MOBILE show on the same day. Opening it switches the game (nothing is live) and each show remembers where it was.
+    await call('newShow', { game: 'pubgm', name: 'Night Lobby' });
+    { const st = await call('snapshot'); if (st.game.id !== 'pubgm' || !st.selectedLobbyId) throw new Error('New PUBG MOBILE show did not open'); }
+    await rail('Shows');
+    const cards = page.locator('button.show-card');
+    await cards.filter({ hasText: 'Night Cup' }).getByText('Valorant', { exact: true }).waitFor();
+    await cards.filter({ hasText: 'Night Lobby' }).getByText('PUBG MOBILE', { exact: true }).waitFor();
+    await shot('shows-both-games');
+    await page.getByRole('button', { name: 'Open Night Cup', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+    { const st = await call('snapshot'); if (st.game.id !== 'valorant') throw new Error('Opening a Valorant show did not switch the game'); if (st.match.id !== firstId) throw new Error('Night Cup did not resume on the match it was left on (the finished first match), got ' + st.match.title); }
+    // While game data runs, the other game's show says so.
+    await call('startCapture', { consent: true });
+    await rail('Shows');
+    await page.getByRole('button', { name: 'Open Night Lobby', exact: true }).click();
+    await page.getByText('Stop game data first: this show is for another game.').first().waitFor();
+    if ((await call('snapshot')).game.id !== 'valorant') throw new Error('the game switched while game data ran');
+    await callWith('stopCapture');
+    await unlocked();
+    for (const close of await page.locator('.toast button').all()) await close.click().catch(() => {});
+    await page.getByRole('button', { name: 'Open Night Lobby', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+    if ((await call('snapshot')).game.id !== 'pubgm') throw new Error('Opening a PUBG MOBILE show did not switch the game back');
+    await shot('show-pubg-again');
+    // Back to Valorant for the laptop pages below.
+    await rail('Shows');
+    await page.getByRole('button', { name: 'Open Night Cup', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  }
 
   // A laptop screen: every main page at 1280x800.
   await page.setViewportSize({ width: 1280, height: 800 });

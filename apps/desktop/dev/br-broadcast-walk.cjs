@@ -382,6 +382,18 @@ async function playMatch(c, no, dayNo, opts = {}) {
   const g0 = l0.games.find((x) => x.n === no);
   ok(g0 && g0.state === (opts.resumed ? 'live' : 'armed'), `Match ${no} is ${opts.resumed ? 'live (resumed)' : 'armed'} before the game (is ${g0 && g0.state})`);
   await rail(p, 'Live');
+  // S6: Next match arms the next scheduled match of the day (here after a Disarm), and only that one.
+  if (no === 2 && dayNo === 1 && !opts.resumed) {
+    await p.getByRole('button', { name: 'Disarm' }).click();
+    await until(async () => (await lobbyOf()).games.find((x) => x.n === 2).state === 'scheduled', 'Match 2 disarmed', 8000);
+    const nextBtn = p.getByRole('button', { name: /^Next match/ });
+    await nextBtn.waitFor();
+    ok(/Match 2|M2/.test(await nextBtn.innerText()), 'Next match names Match 2: ' + (await nextBtn.innerText()).replace(/\s+/g, ' '));
+    await shotIn(p, 6, 'live-next-match-pubg');
+    await nextBtn.click();
+    await until(async () => { const l = await lobbyOf(); return l.games.find((x) => x.n === 2).state === 'armed' && l.games.filter((x) => x.state === 'armed').length === 1 ? l : null; }, 'Next match armed Match 2 and only it', 8000);
+    ok((await lobbyOf()).games.find((x) => x.n === 3).state === 'scheduled', 'Next match left Match 3 alone');
+  }
   const hud = c.hud ?? (c.hud = await open(S.H, { width: 1920, height: 1080 }));
   await hud.goto(`http://127.0.0.1:${S.E}/overlays/br-hud.html?match=${l0.code}`);
   if (!opts.resumed) await S.dev('pcob', 'do=begin');
@@ -400,6 +412,8 @@ async function playMatch(c, no, dayNo, opts = {}) {
   ok(g1.source === 'pcob' && g1.results.length === 16 && g1.feed.stats.length >= (opts.players ?? 64), `Match ${no} was saved from the game with 16 teams and ${g1.feed.stats.length} players`);
   // Provisional: the checks list, then Confirm with Ctrl+Enter.
   await p.locator('.run-st.provisional').first().waitFor();
+  // S6: while a match waits for Confirm, Next match shows what comes after, but cannot be pressed (Confirm arms it).
+  if (opts.resumed !== true && l0.days[dayNo - 1].matchIds.map((id) => l0.games.find((x) => x.id === id)).some((x) => x.n > no && x.state === 'scheduled')) ok(await p.getByRole('button', { name: /^Next match/ }).isDisabled(), `Match ${no}: Next match waits for Confirm`);
   await p.getByRole('button', { name: 'Review results' }).click();
   const pr = p.getByRole('dialog', { name: `Match ${no} results` });
   await pr.getByText('Each place once').waitFor();
@@ -454,6 +468,10 @@ step(6, 'Day 1: three matches armed, played, provisional, confirmed, graphics on
   const l = await lobbyOf();
   ok(l.games.slice(0, 3).every((x) => x.state === 'confirmed') && l.games.slice(3).every((x) => x.state === 'scheduled'), 'day 1 matches confirmed, day 2 still scheduled');
   await rail(p, 'Live'); await p.waitForTimeout(500);
+  // S6: after the last match of the day there is no Next match, and Close day is right there on the strip.
+  ok(!(await p.getByRole('button', { name: /^Next match/ }).count()), 'no Next match after the last match of the day');
+  await p.locator('.run-strip').getByRole('button', { name: 'Close day', exact: true }).click();
+  { const cd = p.getByRole('dialog', { name: 'Close Day 1' }); await cd.getByText('Every match is confirmed or void').waitFor(); await p.keyboard.press('Escape'); await cd.waitFor({ state: 'detached' }); }
   await shotIn(p, 6, 'live-after-day-1-matches');
 });
 
