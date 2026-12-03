@@ -31,6 +31,8 @@ import { GamePacks } from './game-packs.ts';
 import { Lobbies } from './br-lobbies.ts';
 import { rosterView } from './br-roster-view.ts';
 import { BrFormat } from './br-format.ts';
+import { NewShow } from './new-show.ts';
+import { showCards } from '../shared/show-status.ts';
 import { TeamListAdder } from './team-list.ts';
 import type { AddTeamsInput } from '../shared/team-list.ts';
 import { EventJournal } from './event-journal.ts';
@@ -186,6 +188,7 @@ export class Production extends EventEmitter {
   readonly brRun: BrRun;
   /** Format (match generator, copy a lobby, saved points tables) and adding teams by hand or from a list: src/main/br-format.ts, src/main/team-list.ts. */
   readonly brFormat: BrFormat;
+  readonly showMaker: NewShow;
   readonly teamList: TeamListAdder;
   readonly stages: EsportraStages;
   readonly pcobRecorder: PcobRecorder;
@@ -286,6 +289,14 @@ export class Production extends EventEmitter {
       autopilot: { pending: () => this.brAuto.pending, resume: () => this.brAuto.resume(), discard: () => this.brAuto.discard() },
     });
     this.brFormat = new BrFormat({ lobbies: this.lobbies, store: deps.store, changed: () => this.emit('change') });
+    // New show and Open show (3 Dec): src/main/new-show.ts.
+    this.showMaker = new NewShow({
+      gameLocked: () => this.gameLocked(), game: () => this.setup.game ?? null, chooseGame: (id) => this.chooseGame(id),
+      createEvent: (name) => this.createEvent(name), deleteEvent: (id) => this.deleteEvent(id), createMatch: (input) => this.createMatch(input),
+      selectMatch: (id) => this.selectMatch(id), selectedMatchId: () => deps.store.data.selectedMatchId ?? null,
+      matches: () => deps.store.data.matches, lobbies: this.lobbies, selectedLobbyId: () => deps.store.data.selectedLobbyId ?? null,
+      format: (id, day, spec) => this.brFormat.generate(id, day, spec),
+    });
     this.teamList = new TeamListAdder({
       store: deps.store, libraryChanged: () => this.libraryChanged(),
       lobbies: this.lobbies, game: () => this.setup.game ?? null, log: (t) => this.log.add(t),
@@ -1304,6 +1315,11 @@ export class Production extends EventEmitter {
     return event;
   }
 
+  /** New show (3 Dec): an event with its first match or lobby. */
+  async newShow(input: unknown) { return this.showMaker.create((input ?? {}) as Parameters<NewShow['create']>[0]); }
+  /** Open a show: its game and its match or lobby come up. */
+  async openShow(eventId: string) { return this.showMaker.open(String(eventId)); }
+
   /** Deletes a match from this PC. The match on air cannot be deleted while game data or a test round runs. */
   async deleteMatch(id: string) {
     const data = this.deps.store.data;
@@ -2132,6 +2148,7 @@ export class Production extends EventEmitter {
       art: this.art.status,
       packs: this.packsView(),
       lobbies: this.lobbies.list(),
+      shows: showCards(this.deps.store.data.events, this.deps.store.data.matches, this.lobbies.list(), { teams: this.library.teams, players: this.library.players }, this.deps.store.data.pointsTables ?? []),
       lobbyOnAir: this.lobbies.selected ? this.brGraphics.onAir(this.lobbies.selected) : null,
       brResume: this.brRun.resumeOffer(),
       brAuto: this.brAuto.status(),

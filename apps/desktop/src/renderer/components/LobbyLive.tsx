@@ -153,7 +153,7 @@ function Detail({ s, run, l, item }: { s: Snapshot; run: Run; l: Lobby; item: It
       <div className="body-pad stack" style={{ gap: 10 }}>
         <Preview key={id} src={lobbyPage(port, l.code, 'fullscreen', `&only=${id}&always=1&screen=1`)} label={item.label} />
         <p className="muted t-sm">{BR_SCREEN_WHAT[id]}</p>
-        {!l.teams.length && <p className="t-sm">Add the lobby&rsquo;s teams in Events first.</p>}
+        {!l.teams.length && <p className="t-sm">Add the lobby&rsquo;s teams in the show first.</p>}
         {BR_FEED_SCREENS.has(id) && (fed(l) ? <PickRow run={run} l={l} id={id} /> : <p className="t-sm">Comes with the first match saved from the game (connect Game data).</p>)}
         <div className="row-gap" style={{ flexWrap: 'wrap' }}>
           {looks.length > 0 && (
@@ -229,7 +229,7 @@ export function LobbyLive({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [l?.id, confirmId, s.keymap, run]);
-  if (!l) return <div className="cp"><div className="notice">No lobby on the graphics. <button className="btn fix" onClick={() => go('ready')}>Choose a lobby in Events</button></div></div>;
+  if (!l) return <div className="cp"><div className="notice">No lobby on the graphics. <button className="btn fix" onClick={() => go('event')}>Choose a show</button></div></div>;
   const game = gameOf(l.game);
   const word = game?.words?.game ?? 'Match';
   const items = lobbyItems(s, l);

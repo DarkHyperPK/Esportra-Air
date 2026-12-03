@@ -18,59 +18,10 @@ import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
 import { StartCards } from '../components/br-prep/StartCards.tsx';
 import { StageChip } from '../components/br-prep/EsportraStage.tsx';
 
-type Tab = 'run' | 'results' | 'teams' | 'format' | 'games' | 'scoring' | 'rundown';
 type Draft = Record<string, { place: string; elims: string }>;
 
 function Tag({ color, tag }: { color: string; tag: string }) {
   return <span className="lb-tag" style={{ background: color || '#555' }}>{tag || '—'}</span>;
-}
-
-export function LobbyScreen({ s, run, lobby, back }: { s: Snapshot; run: Run; lobby: Lobby; back: () => void }) {
-  const [tab, setTab] = useState<Tab>(lobby.teams.length ? 'run' : 'teams');
-  const [insights, setInsights] = useState(false);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setInsights(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  const game = gameOf(lobby.game);
-  const word = game?.words?.game ?? 'Match';
-  return (
-    <div className="stack" style={{ gap: 18 }}>
-      <nav className="crumb-back"><button className="btn quiet small" onClick={back}>← Lobbies</button></nav>
-      <header className="between">
-        <div>
-          <input className="lb-title" aria-label="Lobby name" defaultValue={lobby.title} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== lobby.title) void run(() => air.lobbyUpdate(lobby.id, { title: v })); }} />
-          {lobby.source?.esportra && <StageChip s={s} stageId={lobby.source.esportra.stageId} lobbyId={lobby.id} />}
-          <p className="muted">{game?.name} · {lobby.teams.length} teams · {lobby.games.length} {word.toLowerCase()}es · {scoringLine(lobby.scoring)}</p>
-        </div>
-        <span className="row g-2">
-          <button className="btn" onClick={() => setInsights(true)}>Insights</button>
-          {s.selectedLobbyId === lobby.id
-            ? <span className="state ok"><i className="dot ok" />On the graphics</span>
-            : <button className="btn primary" onClick={() => void run(() => air.lobbySelect(lobby.id))}>Use this lobby on the graphics</button>}
-        </span>
-      </header>
-      <div className="tabs" role="tablist" aria-label="Lobby">
-        {([['run', 'Run sheet'], ['results', 'Results'], ['teams', `Teams · ${lobby.teams.length}`], ['format', 'Format'], ['games', `${word}es and maps`], ['scoring', 'Scoring'], ['rundown', 'Rundown']] as Array<[Tab, string]>).map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>)}
-      </div>
-      {tab === 'run' && <RunSheet s={s} run={run} lobby={lobby} />}
-      {tab === 'results' && <Results run={run} lobby={lobby} word={word} goTeams={() => setTab('teams')} />}
-      {tab === 'teams' && <Teams s={s} run={run} lobby={lobby} goTab={setTab} />}
-      {tab === 'format' && <FormatTab s={s} run={run} lobby={lobby} goTeams={() => setTab('teams')} />}
-      {tab === 'games' && <Games run={run} lobby={lobby} word={word} />}
-      {tab === 'scoring' && <PointsTable s={s} run={run} lobby={lobby} />}
-      {tab === 'rundown' && <BrRundown run={run} lobby={lobby} />}
-      {insights && (
-        <div className="scrim right" onClick={(e) => e.target === e.currentTarget && setInsights(false)}>
-          <div className="editor match-drawer ins-drawer" role="dialog" aria-modal="true" aria-label="Insights">
-            <header><h2 className="title-md">{lobby.title} · Insights</h2><button className="btn quiet small" onClick={() => setInsights(false)}>Esc</button></header>
-            <div className="editor-body"><BrInsights s={{ ...s, pcobLive: s.selectedLobbyId === lobby.id ? s.pcobLive : null }} run={run} l={lobby} readOnly /></div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 const scoringLine = (sc: Scoring) => `${sc.placement.join('-')} + ${sc.perElim}/elim${sc.matchPoint ? `, match point ${sc.matchPoint}` : ''}`;
@@ -156,7 +107,7 @@ export function Results({ run, lobby, word, goTeams }: { run: Run; lobby: Lobby;
   );
 }
 
-function Teams({ s, run, lobby, goTab }: { s: Snapshot; run: Run; lobby: Lobby; goTab: (t: Tab) => void }) {
+export function LobbyTeamsPanel({ s, run, lobby, goTab }: { s: Snapshot; run: Run; lobby: Lobby; goTab: (t: 'teams' | 'format' | 'scoring') => void }) {
   const add = useAddTeams(s, run, { eventId: lobby.eventId, lobby });
   const [picked, setPicked] = useState<string[]>(lobby.teams.map((t) => t.teamId).filter((x): x is string => !!x));
   const [q, setQ] = useState('');
@@ -195,7 +146,7 @@ function Teams({ s, run, lobby, goTab }: { s: Snapshot; run: Run; lobby: Lobby; 
   );
 }
 
-function Games({ run, lobby, word }: { run: Run; lobby: Lobby; word: string }) {
+export function LobbyGamesPanel({ run, lobby, word }: { run: Run; lobby: Lobby; word: string }) {
   const [games, setGames] = useState(lobby.games.map((g) => ({ map: g.map, startsAt: g.startsAt ?? '' })));
   const maps = gameOf(lobby.game)?.maps ?? [];
   const same = JSON.stringify(games) === JSON.stringify(lobby.games.map((g) => ({ map: g.map, startsAt: g.startsAt ?? '' })));
@@ -217,47 +168,6 @@ function Games({ run, lobby, word }: { run: Run; lobby: Lobby; word: string }) {
         <span style={{ flex: 1 }} />
         <button className="btn primary small" disabled={same} onClick={() => void run(() => air.lobbyUpdate(lobby.id, { games }))}>Save</button>
       </div>
-    </section>
-  );
-}
-
-/** The event's Lobbies tab (lobby games): its lobbies and New lobby. */
-export function LobbyList({ s, run, eventId, open, openStage }: { s: Snapshot; run: Run; eventId: string; open: (id: string) => void; openStage?: () => void }) {
-  const add = useAddTeams(s, run, { eventId });
-  const lobbies = s.lobbies.filter((l) => l.eventId === eventId);
-  const game = gameOf(s.setup.game);
-  const [name, setName] = useState('');
-  const [count, setCount] = useState(6);
-  if (!lobbies.length) return <><StartCards s={s} run={run} eventId={eventId} open={open} addList={add.list} quickTeam={add.quick} onEsportra={openStage} />{add.drawers}</>;
-  const followed = s.esportraStages.followed.filter((f) => f.eventId === eventId);
-  return (
-    <section className="stack" style={{ gap: 10 }}>
-      <div className="card body-pad row g-2" style={{ flexWrap: 'wrap' }}>
-        <input className="cell" placeholder="Lobby name, e.g. Group A · Day 2" aria-label="Lobby name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 300 }} />
-        <label className="row g-1"><span className="muted t-sm">{game?.words?.game ?? 'Match'}es</span><input className="cell" type="number" min={1} max={24} value={count} onChange={(e) => setCount(Math.max(1, Math.min(24, Number(e.target.value) || 1)))} style={{ width: 70 }} aria-label="Number of matches" /></label>
-        <button className="btn primary" onClick={() => void run(async () => { await air.lobbyCreate({ eventId, game: s.setup.game!, title: name.trim() || 'Lobby', games: count }); setName(''); })}>New lobby</button>
-        <button className="btn" onClick={add.quick}>Quick team</button>
-        <button className="btn" onClick={add.list}>Add from a list</button>
-        {openStage && <button className="btn" onClick={openStage}>{followed.length ? 'Esportra stage' : 'Use a stage from Esportra'}</button>}
-        {followed.map((f) => <StageChip key={f.stageId} s={s} stageId={f.stageId} />)}
-      </div>
-      <div className="lst">
-        {lobbies.map((l) => {
-          const done = l.games.filter((g) => gameState(g) === 'confirmed').length;
-          const lead = standings(l)[0];
-          const leader = done && lead ? l.teams.find((t) => t.id === lead.team) : null;
-          return (
-            <div key={l.id} className="li ev-match" aria-current={s.selectedLobbyId === l.id ? 'true' : undefined}>
-              <span className="mono t-sm">{done}/{l.games.length}</span>
-              <button className="ev-match-open" onClick={() => open(l.id)}><b>{l.title}</b></button>
-              <span className="muted t-sm">{l.teams.length} teams{leader ? ` · ${leader.name} leads on ${lead!.total}` : ''}</span>
-              <span className={`state ${s.selectedLobbyId === l.id ? 'ok' : ''}`}><i className={`dot ${s.selectedLobbyId === l.id ? 'ok' : 'off'}`} />{s.selectedLobbyId === l.id ? 'On the graphics' : 'Ready'}</span>
-              <span className="row-gap"><button className="btn small" onClick={() => open(l.id)}>Open</button><button className="btn quiet small danger" onClick={() => void run(() => air.lobbyDelete(l.id))}>Delete</button></span>
-            </div>
-          );
-        })}
-      </div>
-      {add.drawers}
     </section>
   );
 }

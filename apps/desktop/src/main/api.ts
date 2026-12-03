@@ -134,6 +134,8 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'chooseProfile': await p.chooseProfile(String(a[0]) as Profile); break;
     case 'finishOnboarding': await p.finishOnboarding(); break;
     case 'restartOnboarding': await p.restartOnboarding(); break;
+    case 'newShow': await p.newShow(a[0]); break;
+    case 'openShow': await p.openShow(String(a[0] ?? '')); break;
     case 'createEvent': await p.createEvent(String(a[0] ?? '')); break;
     case 'saveTeam': await p.saveTeam(a[0] ?? {}); break;
     case 'removeTeam': await p.removeTeam(String(a[0] ?? '')); break;

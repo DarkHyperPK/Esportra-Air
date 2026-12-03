@@ -19,6 +19,18 @@ const STATE: Record<Snapshot['pcob']['state'], [string, string]> = {
 export function pcobLabel(s: Snapshot) { return STATE[s.pcob.state][0]; }
 
 export function PcobPanel({ s, run, l, close }: { s: Snapshot; run: Run; l: Lobby; close: () => void }) {
+  return (
+    <div className="scrim right" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div className="editor match-drawer" role="dialog" aria-modal="true" aria-label="Game data">
+        <header><h2 className="title-md">Game data · PUBG MOBILE observer</h2><button className="btn quiet small" onClick={close}>Esc</button></header>
+        <div className="editor-body stack g-3"><PcobBody s={s} run={run} l={l} /></div>
+      </div>
+    </div>
+  );
+}
+
+/** The game data controls on their own: the Show screen's Connect card shows them in place, the Live drawer in a drawer. */
+export function PcobBody({ s, run, l, roster = true }: { s: Snapshot; run: Run; l: Lobby; roster?: boolean }) {
   const p = s.pcob;
   const [host, setHost] = useState(p.host);
   const [consent, setConsent] = useState(false);
@@ -29,16 +41,13 @@ export function PcobPanel({ s, run, l, close }: { s: Snapshot; run: Run; l: Lobb
   const unpaired = p.slots.filter((x) => !x.seat);
   const team = (id: string | null) => l.teams.find((t) => t.id === id)?.name ?? '';
   return (
-    <div className="scrim right" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="editor match-drawer" role="dialog" aria-modal="true" aria-label="Game data">
-        <header><h2 className="title-md">Game data · PUBG MOBILE observer</h2><button className="btn quiet small" onClick={close}>Esc</button></header>
-        <div className="editor-body stack g-3">
+    <>
           <section className={`card body-pad stack g-2 pcob-state ${p.state}`}>
             <div className="between"><b>{STATE[p.state][0]}{p.game ? ` · match ${p.game}` : ''}</b>{ago !== null && on && <span className="faint t-xs">last data {ago} s ago</span>}</div>
             <span className="muted t-sm">{p.error && p.state === 'error' ? `${p.error}. ` : ''}{STATE[p.state][1]}</span>
             {p.saved && <span className="t-sm">Match {p.saved.game} saved from the game at {new Date(p.saved.at).toLocaleTimeString('en-GB')}: places, kills and every player&rsquo;s numbers.</span>}
           </section>
-          <RosterCheck s={s} run={run} l={l} />
+          {roster && <RosterCheck s={s} run={run} l={l} />}
           {!on ? (
             <section className="stack g-2">
               <label className="stack g-1"><span className="cap">Observer PC running PCOB</span>
@@ -68,9 +77,7 @@ export function PcobPanel({ s, run, l, close }: { s: Snapshot; run: Run; l: Lobb
               </div>
             </section>
           )}
-        </div>
-      </div>
-    </div>
+    </>
   );
 }
 

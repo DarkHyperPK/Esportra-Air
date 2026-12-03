@@ -116,23 +116,21 @@ async function air(H) {
   await p.locator('nav.rail, .fr').first().waitFor();
   return p;
 }
-const rail = (p, name) => p.locator('nav.rail').getByRole('button', { name }).click();
-// Events opens on the event list, or straight on the event that was open last.
+const rail = (p, name) => p.locator('nav.rail').getByRole('button', { name: name === 'Events' ? 'Shows' : name === 'HUD library' ? 'Graphics' : name }).click();
+// 3 Dec: Shows is the home; a show opens on its Show screen (four cards, More menu).
 async function toEvent(p) {
-  await rail(p, 'Events');
-  await p.locator('.ev-card, [role=tab][aria-label], .tabs [role=tab]').first().waitFor();
-  if (!(await p.getByRole('tab', { name: 'Lobbies' }).count())) await p.locator('.ev-card').first().click();
+  if (await p.getByRole('group', { name: 'Show steps' }).count()) return;
+  await rail(p, 'Shows');
+  await p.locator('button.show-card').first().click();
+  await p.getByRole('group', { name: 'Show steps' }).waitFor();
 }
+const MORE = { 'Run sheet': 'Run sheet', Format: 'Format and scoring', Results: 'Results', Rundown: 'Rundown', Insights: 'Insights' };
 async function openLobby(p, tab) {
-  // Wherever Air is (Events, an event, a lobby): the lobby of the first event, on `tab`.
-  if (!(await p.getByRole('tab', { name: 'Run sheet' }).count())) {
-    if (!(await p.getByRole('tab', { name: 'Lobbies' }).count())) {
-      await toEvent(p);
-    }
-    await p.getByRole('tab', { name: 'Lobbies' }).click();
-    await p.getByRole('button', { name: 'Open' }).first().click();
-  }
-  if (tab) await p.getByRole('tab', { name: tab }).click();
+  // Wherever Air is: the first show's lobby, on `tab` (a More menu item of the Show screen).
+  await toEvent(p);
+  if (!tab) return;
+  await p.getByRole('button', { name: /^More/ }).click();
+  await p.getByRole('menuitem', { name: MORE[tab] ?? tab, exact: true }).click();
 }
 
 step(1, 'First run, PUBG MOBILE, new event', async (c) => {
@@ -151,11 +149,13 @@ step(1, 'First run, PUBG MOBILE, new event', async (c) => {
   await p.getByText(/Connected to OBS/).waitFor();
   await p.getByRole('button', { name: 'Finish' }).click();
   await p.locator('nav.rail').waitFor();
-  await p.getByLabel('New event name').fill('Air Showcase Cup');
-  await p.getByRole('button', { name: 'New event', exact: true }).click();
-  await p.getByRole('button', { name: 'Open Air Showcase Cup' }).click();
-  await p.getByRole('tab', { name: 'Lobbies' }).waitFor();
-  await shotIn(p, 1, 'new-event');
+  // New show (3 Dec): the dialog makes the event and its lobby (Group A, six matches, PMGC points).
+  await p.getByRole('button', { name: 'New show' }).first().click();
+  await p.getByRole('dialog', { name: 'New show' }).getByRole('radio', { name: /PUBG MOBILE/ }).click();
+  await p.getByLabel('Show name').fill('Air Showcase Cup');
+  await p.getByRole('dialog', { name: 'New show' }).getByRole('button', { name: 'Create' }).click();
+  await p.getByRole('group', { name: 'Show steps' }).waitFor();
+  await shotIn(p, 1, 'new-show');
   const snap = await S.call('snapshot');
   ok(snap.setup.game === 'pubgm' && snap.events.some((e) => e.name === 'Air Showcase Cup'), 'PUBG MOBILE game and the event exist');
   ok(snap.onboardingDone !== false, 'first run finished');
@@ -165,11 +165,11 @@ step(1, 'First run, PUBG MOBILE, new event', async (c) => {
 step(2, 'Add the teams from a list', async (c) => {
   const p = c.page ?? await air(S.H);
   S.sheet = makeList(OUT);
-  if (!c.page) { await rail(p, 'Events'); await p.locator('.ev-card').first().click(); await p.getByRole('tab', { name: 'Lobbies' }).click(); }
-  // The lobby first (Group A), then the list into it.
+  await toEvent(p);
+  // New show made the lobby (Group A); the Teams card opens its teams, and the list goes into it.
   let snap = await S.call('snapshot');
-  const event = snap.events.find((e) => e.name === 'Air Showcase Cup');
-  await S.call('lobbyCreate', [{ eventId: event.id, game: 'pubgm', title: 'Group A', games: 6 }]);
+  const teamsCard = p.getByRole('group', { name: 'Show steps' }).getByRole('button', { name: /Teams/ });
+  if ((await teamsCard.getAttribute('aria-expanded')) !== 'true') await teamsCard.click();
   await p.getByRole('button', { name: 'Add from a list', exact: true }).click();
   await p.getByLabel('Paste the list here').fill(S.sheet.text);
   await p.getByRole('button', { name: /^All 16/ }).waitFor();
@@ -237,10 +237,9 @@ step(3, 'Format: Group A, 3 + 3 matches over two days, points table, readiness',
   await p.getByRole('button', { name: 'Save table' }).click();
   const snap = await until(async () => { const d = await S.call('snapshot'); return JSON.stringify(d.lobbies[0].scoring.placement) === JSON.stringify(POINTS) && d.pointsTables.length === 1 ? d : null; }, 'scoring and saved table');
   ok(snap.lobbies[0].scoring.perElim === 1 && snap.pointsTables[0].name === 'Showcase 15-12-10', 'scoring saved with 1 per kill and the table kept');
-  await p.getByText('Complete', { exact: true }).waitFor();
   await shotIn(p, 3, 'format-points');
   // Readiness: Teams tab, Needs you · nothing.
-  await p.getByRole('tab', { name: /^Teams/ }).click();
+  { const tc = p.getByRole('group', { name: 'Show steps' }).getByRole('button', { name: /Teams/ }); if ((await tc.getAttribute('aria-expanded')) !== 'true') await tc.click(); }
   await p.getByRole('heading', { name: 'Needs you · nothing' }).waitFor();
   await p.getByText(/Ready · \d+/).waitFor();
   await shotIn(p, 3, 'readiness-green');
@@ -742,7 +741,6 @@ step(10, 'The same through "Use a stage from Esportra": Start day 1 and one conf
   await p.getByRole('tab', { name: 'Lobbies' }).click();
   await p.locator('.li', { hasText: 'Group A' }).getByRole('button', { name: 'Open' }).click();
   await p.getByRole('tab', { name: 'Format' }).click();
-  await p.getByText('Complete', { exact: true }).waitFor();
   await shotIn(p, 10, 'esportra-format');
   await p.getByRole('tab', { name: /^Teams/ }).click();
   await p.getByText(/Needs you · \d+/).waitFor();

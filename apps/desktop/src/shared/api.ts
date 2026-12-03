@@ -438,6 +438,8 @@ export interface Snapshot {
   /** Game packs (official pictures hosted by Esportra) and whether an event confirmed their licence. */
   /** Battle royale lobbies and the selected one (src/shared/br.ts works out their standings). */
   lobbies: Lobby[];
+  /** Every event as a show card (all games), for Shows. */
+  shows: import('./show-status.ts').ShowCard[];
   selectedLobbyId: string | null;
   /** The full screen Air last took on the selected lobby's room (src/main/br-graphics.ts). */
   lobbyOnAir: string | null;
@@ -562,6 +564,10 @@ export interface AirApi {
   finishOnboarding(): Promise<Snapshot>;
   restartOnboarding(): Promise<Snapshot>;
   createEvent(name: string): Promise<Snapshot>;
+  /** New show (3 Dec): an event with its first match (Valorant) or lobby (PUBG MOBILE) and working defaults; it is selected. */
+  newShow(input: { game: GameId; name: string }): Promise<Snapshot>;
+  /** Opens a show: switches the game when nothing is live, selects its match or lobby. */
+  openShow(eventId: string): Promise<Snapshot>;
   /** Teams/Players: add or save a team (same id) or a player; delete them. Matches that follow them update. */
   saveTeam(input: Partial<LibTeam>): Promise<Snapshot>;
   removeTeam(id: string): Promise<Snapshot>;

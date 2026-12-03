@@ -7,7 +7,7 @@ import { inputOf, parseTeamList, planTeamList, type AddTeamsResult } from '../..
 import { air } from '../../bridge.ts';
 import type { Run } from '../../App.tsx';
 import { EditorDrawer } from '../Editors.tsx';
-import { TeamMark } from '../../screens/MatchWorkspace.tsx';
+import { TeamMark } from '../MatchPanels.tsx';
 
 type Filter = 'all' | 'new' | 'updated' | 'problems';
 const EXAMPLE = 'Night Owls (NWL)\n  Juno, 5198388545, IGL\n- Mira, 5198388611';

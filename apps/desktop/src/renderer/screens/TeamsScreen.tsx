@@ -7,7 +7,7 @@ import { air } from '../bridge.ts';
 import type { PageProps } from '../App.tsx';
 import { LibPlayerEditor, LibTeamEditor } from '../components/TeamEditors.tsx';
 import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
-import { Face, TeamMark } from './MatchWorkspace.tsx';
+import { Face, TeamMark } from '../components/MatchPanels.tsx';
 
 type Filter = 'teams' | 'players';
 

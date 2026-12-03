@@ -269,7 +269,7 @@ export function ConsoleScreen({ s, run, go, openFix, openCasters }: PageProps) {
 
   return (
     <div className="cp">
-      {!s.match && <div className="notice">No match selected. <button className="btn fix" onClick={() => go('ready')}>Choose a match</button></div>}
+      {!s.match && <div className="notice">No match selected. <button className="btn fix" onClick={() => go('event')}>Choose a show</button></div>}
       <MatchBar s={s} run={run} openFix={openFix} openMatch={() => setMatchDrawer(true)} openSources={() => setSources(true)} />
       {s.match && s.mapStopped && (
         <div className="card warn stack" role="alert" style={{ gap: 8, padding: 14 }}>

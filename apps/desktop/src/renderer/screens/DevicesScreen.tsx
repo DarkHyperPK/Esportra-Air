@@ -13,7 +13,7 @@ import { cameraText } from '../components/Editors.tsx';
 import { Help } from '../components/Help.tsx';
 import { JoinPanel } from '../components/Join.tsx';
 import { CaptureScreen } from './CaptureScreen.tsx';
-import { Face } from './MatchWorkspace.tsx';
+import { Face } from '../components/MatchPanels.tsx';
 
 type Tab = 'checkin' | 'cameras' | 'data';
 const age = (ms: number | null) => (ms === null ? '' : ms < 1000 ? 'now' : ms < 60_000 ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s` : `${Math.round(ms / 60_000)} min`);

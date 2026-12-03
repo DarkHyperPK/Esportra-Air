@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Page, Snapshot } from '../shared/api.ts';
 import { air } from './bridge.ts';
-import { PAGE_NAME, Rail, TopBar } from './components/Chrome.tsx';
+import { PAGE_NAME, Rail, TopBar, railOf } from './components/Chrome.tsx';
 import { CommandPalette, ShortcutsDialog, Toasts, type PaletteActions, type Toast } from './components/Global.tsx';
 import { LOGO } from './components/ui.tsx';
 import { ConsentDialog, Drawer, SignInDialog, StatusDrawer, type StatusId } from './components/Dialogs.tsx';
 import { FixData } from './components/FixData.tsx';
 import { ConsoleScreen } from './screens/ConsoleScreen.tsx';
 import { LobbyLive } from './components/LobbyLive.tsx';
-import { ReadyScreen } from './screens/ReadyScreen.tsx';
 import { SettingsScreen } from './screens/SettingsScreen.tsx';
-import { LibraryScreen, StudioScreen } from './screens/LibraryScreen.tsx';
+import { GraphicsScreen } from './screens/LibraryScreen.tsx';
 import { TemplateEditor, type EditorStart } from './components/TemplateEditor.tsx';
 import { EventsScreen, type EventView } from './screens/EventsScreen.tsx';
-import type { Match } from '../shared/api.ts';
+import { isOnAir, subjectOf } from '../shared/show-status.ts';
+import { NewShowDialog } from './components/NewShow.tsx';
+import { GoLiveSheet } from './components/GoLive.tsx';
+import type { ShowCommand, ShowPanel } from './screens/ShowScreen.tsx';
 import type { EsportraMatch } from '../shared/esportra.ts';
 import { HelpScreen } from './screens/HelpScreen.tsx';
 import { TeamsScreen } from './screens/TeamsScreen.tsx';
@@ -23,8 +25,6 @@ import { RecoveredNotice } from './components/EventFileUi.tsx';
 
 export type Run = (action: () => Promise<Snapshot | void>) => Promise<boolean>;
 
-export type MatchStep = 'ready' | 'teams' | 'talent' | 'matchdata' | 'rundown' | 'obs' | 'devices' | 'rehearse';
-export type MatchCommand = { name: 'new-match' | MatchStep | 'autopilot' | 'myshow'; n: number; eventId?: string | null; screen?: string } | null;
 
 export interface PageProps {
   s: Snapshot;
@@ -48,25 +48,25 @@ export function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
-  const [command, setCommand] = useState<MatchCommand>(null);
-  // Matches shows the open match's workspace until the producer goes back to the list.
-  const [matchOpen, setMatchOpen] = useState(false);
+  const [command, setCommand] = useState<ShowCommand>(null);
+  const [newShowOpen, setNewShowOpen] = useState(false);
+  const [goLiveOpen, setGoLiveOpen] = useState(false);
   // Back (top bar, Alt ←, the mouse's back button): where you were before, by page, event and match.
-  type Nav = { page: Page; event: string | null; tab: EventView['tab']; match: boolean };
-  const here: Nav = { page, event: eventView.id, tab: eventView.tab, match: matchOpen };
+  type Nav = { page: Page; event: string | null; tab: EventView['tab'] };
+  const here: Nav = { page, event: eventView.id, tab: eventView.tab };
   const trail = useRef<Nav[]>([]);
   const last = useRef<Nav>(here);
   const goingBack = useRef(false);
   const [, setDepth] = useState(0);
   useEffect(() => {
     const prev = last.current;
-    const moved = prev.page !== page || prev.event !== eventView.id || prev.match !== matchOpen;
+    const moved = prev.page !== page || prev.event !== eventView.id;
     last.current = here;
     if (!moved) return;
     if (goingBack.current) { goingBack.current = false; return; }
     trail.current = [...trail.current, prev].slice(-30);
     setDepth(trail.current.length);
-  }, [page, eventView.id, eventView.tab, matchOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, eventView.id, eventView.tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const goBack = useCallback(() => {
     const to = trail.current.at(-1);
     if (!to) return;
@@ -75,7 +75,6 @@ export function App() {
     goingBack.current = true;
     setPage(to.page);
     setEventView({ id: to.event, tab: to.tab });
-    setMatchOpen(to.match);
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); goBack(); } };
@@ -86,6 +85,15 @@ export function App() {
   }, [goBack]);
   const pageRef = useRef(page);
   pageRef.current = page;
+  const sRef = useRef<Snapshot | null>(null);
+  sRef.current = s;
+  // A Show screen panel opens in place (old links to OBS, devices, rehearse, talent, the rundown land here).
+  const openPanel = useCallback((panel: ShowPanel, screen?: string) => {
+    const ev = subjectOf(sRef.current as Snapshot)?.event?.id ?? null;
+    setPage('event');
+    setEventView((v) => ({ id: v.id ?? ev, tab: 'matches' }));
+    setCommand({ panel, n: Date.now(), screen });
+  }, []);
   const [status, setStatus] = useState<StatusId | null>(null);
   const [consent, setConsent] = useState(false);
   const [signIn, setSignIn] = useState(false);
@@ -99,7 +107,7 @@ export function App() {
   }, []);
   // Graphics › Rehearse this: the match's Rehearse step, playing that screen.
   useEffect(() => {
-    const on = (e: Event) => { setPage('ready'); setMatchOpen(true); setCommand({ name: 'rehearse', n: Date.now(), screen: (e as CustomEvent<string>).detail }); };
+    const on = (e: Event) => openPanel('rehearse', (e as CustomEvent<string>).detail);
     window.addEventListener('air:rehearse', on);
     return () => window.removeEventListener('air:rehearse', on);
   }, []);
@@ -140,32 +148,23 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [palette]);
 
-  // OBS and devices are steps of the match now; old links open that step.
+  // OBS and devices are panels of the Show screen now; old links open that panel. Old page ids map to the new places.
   const go = useCallback((next: Page) => {
     setStatus(null);
-    if (next === 'scenes' || next === 'outputs' || next === 'capture') {
-      setPage('ready');
-      setMatchOpen(true);
-      setCommand({ name: next === 'capture' ? 'devices' : 'obs', n: Date.now() });
-      return;
-    }
+    if (next === 'event') setEventView({ id: null, tab: 'matches' });
+    if (next === 'scenes' || next === 'outputs' || next === 'capture') return openPanel(next === 'capture' ? 'devices' : 'obs');
+    if (next === 'ready') return openPanel('teams');
     setPage(next);
-  }, []);
-
-  // Air opens on Events, with the selected match's event open when there is one. Never Live: that is
-  // where the show ends up, not where it starts.
-  const landed = useRef(false);
-  useEffect(() => {
-    if (!s?.onboarding.done || landed.current) return;
-    landed.current = true;
-    if (s.event) setEventView({ id: s.event.id, tab: 'matches' });
-  }, [s?.onboarding.done, s?.event?.id]);
+  }, [openPanel]);
 
   const actions: PaletteActions = useMemo(() => ({
     go: (p) => go(p),
-    command: (name) => { go('ready'); if (name !== 'new-match') setMatchOpen(true); setCommand({ name, n: Date.now(), eventId: eventView.id }); },
-    askCapture: () => setConsent(true), openFix: () => setFix(true), openCasters: () => { go('ready'); setMatchOpen(true); setCommand({ name: 'talent', n: Date.now() }); }, openSignIn: () => setSignIn(true), help: () => setHelp(true),
-  }), [go, eventView.id]);
+    command: (name) => {
+      if (name === 'new-match') { setPage('event'); setNewShowOpen(true); return; }
+      openPanel(name === 'rehearse' ? 'rehearse' : name === 'teams' ? 'teams' : name === 'talent' ? 'talent' : 'rundown');
+    },
+    askCapture: () => setConsent(true), openFix: () => setFix(true), openCasters: () => openPanel('talent'), openSignIn: () => setSignIn(true), help: () => setHelp(true),
+  }), [go, openPanel]);
 
   if (!s) return <div className="win"><TopBar s={null} /><div className="splash" role="status"><div>{LOGO}<span>Starting Esportra Air…</span></div></div></div>;
 
@@ -189,25 +188,20 @@ export function App() {
     );
   }
 
-  const props: PageProps = { s, run, go, askCapture: () => setConsent(true), openFix: () => setFix(true), openCasters: () => { go('ready'); setMatchOpen(true); setCommand({ name: 'talent', n: Date.now() }); }, openSignIn: () => setSignIn(true) };
-  // Opening a match waits for the engine to switch to it. If the producer has gone somewhere else in
-  // the meantime, they are not pulled into the match when it finishes.
-  const opening = async (action: () => Promise<Snapshot | void>) => {
-    const from = pageRef.current;
-    if (await run(action) && pageRef.current === from) { setMatchOpen(true); setCommand({ name: 'ready', n: Date.now() }); setPage('ready'); }
+  const props: PageProps = { s, run, go, askCapture: () => setConsent(true), openFix: () => setFix(true), openCasters: () => openPanel('talent'), openSignIn: () => setSignIn(true) };
+  // Opening a show makes it the open one (the game switches when nothing is live; otherwise Air says why not).
+  const openShow = async (eventId: string) => {
+    if (await run(() => air.openShow(eventId))) { setPage('event'); setEventView({ id: eventId, tab: 'matches' }); }
   };
-  const openMatch = (m: Match) => opening(() => air.selectMatch(m.id));
-  const openRemote = (e: EsportraMatch) => opening(() => air.useEsportraMatch(e.id));
-  const newMatch = (eventId: string) => { setPage('ready'); setCommand({ name: 'new-match', n: Date.now(), eventId }); };
-  // From a match, the event it belongs to (its Talent and sponsors tab, or its matches).
-  const openEvent = (tab: EventView['tab']) => { setEventView({ id: s.event?.id ?? null, tab }); setPage('event'); };
+  const openRemote = async (e: EsportraMatch) => { if (await run(() => air.useEsportraMatch(e.id))) { setPage('event'); const ev = subjectOf(sRef.current as Snapshot)?.event?.id; if (ev) setEventView({ id: ev, tab: 'matches' }); } };
+  const showName = railOf(page) === 'event' && eventView.id ? s.events.find((e) => e.id === eventView.id)?.name ?? null : null;
 
   return (
     <div className="win">
-      <TopBar s={s} page={page} open={(id) => setStatus(id)} search={() => setPalette(true)} help={() => setHelp(true)} run={run}
-        back={{ can: trail.current.length > 0, go: goBack, to: (() => { const to = trail.current.at(-1); if (!to) return ''; if (to.match && s.match) return s.match.title; if (to.event) return s.events.find((e) => e.id === to.event)?.name ?? 'the event'; return PAGE_NAME[to.page] ?? 'the last page'; })() }} />
+      <TopBar s={s} page={page} show={showName} goLive={() => setGoLiveOpen(true)} open={(id) => setStatus(id)} search={() => setPalette(true)} help={() => setHelp(true)} run={run}
+        back={{ can: trail.current.length > 0, go: goBack, to: (() => { const to = trail.current.at(-1); if (!to) return ''; if (to.event) return s.events.find((e) => e.id === to.event)?.name ?? 'the event'; return PAGE_NAME[to.page] ?? 'the last page'; })() }} />
       <div className="body">
-        <Rail page={page} go={(p) => go(p)} onAir={s.feed.state === 'live'} />
+        <Rail page={page} go={(p) => go(p)} onAir={isOnAir(s)} />
         <div className="main">
           {s.engine.state !== 'running' && (
             <div className={`notice ${s.engine.state === 'failed' ? 'bad' : ''}`} role="status" style={{ margin: '12px 24px 0' }}>
@@ -222,13 +216,11 @@ export function App() {
             </div>
           )}
           <main className="page">
-            {page === 'ready' && <ReadyScreen {...props} command={command} open={matchOpen} setOpen={setMatchOpen} openEvent={openEvent} start={() => { setStarted(true); setPage('console'); }} />}
-            {page === 'event' && <EventsScreen s={s} run={run} openSignIn={() => setSignIn(true)} view={eventView} setView={setEventView} openMatch={(m) => void openMatch(m)} openRemote={(e) => void openRemote(e)} newMatch={newMatch} />}
+            {(page === 'event' || page === 'ready') && <EventsScreen {...props} view={eventView} setView={setEventView} openShow={(id) => void openShow(id)} openRemote={(e) => void openRemote(e)} newShow={() => setNewShowOpen(true)} command={command} goLive={() => setGoLiveOpen(true)} />}
             {page === 'help' && <HelpScreen s={s} run={run} />}
             {page === 'console' && (s.game?.shape === 'lobby' ? <LobbyLive {...props} /> : <ConsoleScreen {...props} />)}
             {page === 'teams' && <TeamsScreen s={s} run={run} />}
-            {page === 'library' && <LibraryScreen {...props} />}
-            {page === 'studio' && <StudioScreen {...props} />}
+            {(page === 'library' || page === 'studio') && <GraphicsScreen {...props} page={page} />}
             {page === 'settings' && <SettingsScreen {...props} />}
           </main>
         </div>
@@ -241,6 +233,8 @@ export function App() {
       {palette && <CommandPalette s={s} run={run} actions={actions} close={() => setPalette(false)} />}
       {help && <ShortcutsDialog s={s} close={() => setHelp(false)} manual={() => { setHelp(false); go('help'); }} />}
       {tplEdit && <TemplateEditor key={JSON.stringify(tplEdit)} s={s} run={run} start={tplEdit} close={() => setTplEdit(null)} />}
+      {newShowOpen && <NewShowDialog s={s} run={run} close={() => setNewShowOpen(false)} opened={(id) => { if (id) { setPage('event'); setEventView({ id, tab: 'matches' }); } }} />}
+      {goLiveOpen && <GoLiveSheet s={s} run={run} close={() => setGoLiveOpen(false)} openLive={() => { setGoLiveOpen(false); setPage('console'); }} connectObs={() => { setGoLiveOpen(false); openPanel('obs'); }} />}
       <Toasts list={toasts} dismiss={dismiss} />
     </div>
   );

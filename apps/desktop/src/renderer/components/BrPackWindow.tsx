@@ -80,7 +80,7 @@ function HudTemplates({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapsho
             </div>
           </article>
         ))}
-        <p className="faint t-xs hx-hint">Each one covers the game&rsquo;s HUD only. The game&rsquo;s own minimap and compass stay as they are.{lobby ? '' : ' Choose a lobby in Events to use one.'}</p>
+        <p className="faint t-xs hx-hint">Each one covers the game&rsquo;s HUD only. The game&rsquo;s own minimap and compass stay as they are.{lobby ? '' : ' Open a show with a lobby to use one.'}</p>
       </div>
       <div className="hx-right">
         <div className="hx-prev-head">

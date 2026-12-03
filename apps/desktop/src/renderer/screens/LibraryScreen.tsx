@@ -195,3 +195,16 @@ export function StudioScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
     </div>
   );
 }
+
+/** Graphics (3 Dec): the HUD library (choosing) and the Graphics studio (editing) behind one menu item and a switch. */
+export function GraphicsScreen({ page, go, ...rest }: Pick<PageProps, 's' | 'run' | 'go'> & { page: 'library' | 'studio' }) {
+  return (
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="seg tabs-seg" role="tablist" aria-label="Graphics">
+        <button role="tab" aria-selected={page === 'library'} onClick={() => go('library')}>HUD library</button>
+        <button role="tab" aria-selected={page === 'studio'} onClick={() => go('studio')}>Graphics studio</button>
+      </div>
+      {page === 'library' ? <LibraryScreen s={rest.s} run={rest.run} /> : <StudioScreen s={rest.s} run={rest.run} />}
+    </div>
+  );
+}

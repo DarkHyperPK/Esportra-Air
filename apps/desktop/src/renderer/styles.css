@@ -1695,3 +1695,84 @@ tr.run-flag td { background: rgba(251, 191, 36, 0.06); }
 .title-row { display: flex; align-items: center; gap: 8px; }
 .tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); color: var(--text-2); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .stack > :is(.seg, .tabs), .col > .seg { align-self: flex-start; }
+
+/* ── Shows, Show screen, Go live (3 Dec redesign S3) ── */
+.status { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 9px; border-radius: var(--r-pill); font-size: 12px; font-weight: 600; white-space: nowrap; background: rgba(255, 255, 255, 0.06); color: var(--text-2); }
+.status .dot { background: var(--off); }
+.status.ready { background: var(--wash-ok); color: var(--ok); } .status.ready .dot { background: var(--ok); }
+.status.needs { background: var(--wash-warn); color: var(--warn); } .status.needs .dot { background: var(--warn); }
+.status.live { background: var(--wash-rose); color: var(--rose); } .status.live .dot { background: var(--rose); }
+.game-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 6px; font-size: 12px; font-weight: 600; background: rgba(255, 255, 255, 0.07); color: var(--text-2); }
+.game-chip.valorant { background: rgba(244, 63, 94, 0.14); color: #fda4af; }
+.game-chip.pubgm { background: rgba(251, 191, 36, 0.14); color: #fcd34d; }
+
+.show-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+button.show-card { text-align: left; align-items: stretch; padding: 16px; gap: 10px; color: var(--text); cursor: pointer; }
+button.show-card:hover { border-color: var(--hair-hover); }
+button.show-card.on-air { border-color: var(--edge-rose); background: var(--wash-rose); }
+.show-card-top, .show-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.show-card-name { display: flex; align-items: center; gap: 10px; font-size: 15px; min-width: 0; }
+.show-card-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.show-card .open { color: var(--text-3); font-size: 12.5px; font-weight: 600; }
+.show-new { min-height: 150px; display: grid; place-content: center; justify-items: center; gap: 6px; border: 1px dashed var(--off-edge); border-radius: var(--r-lg); background: transparent; color: var(--text-2); }
+.show-new:hover { border-color: var(--hair-hover); color: var(--text); }
+.show-new .plus { font-size: 26px; line-height: 1; }
+
+.show-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.show-title { flex: 1; min-width: 220px; display: grid; gap: 6px; }
+.show-sub { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0; font-size: 13px; }
+.item-switch { max-width: 260px; }
+.more { position: relative; }
+.menu-pop.more-pop { top: 40px; width: 240px; gap: 2px; }
+.more-pop button { flex-direction: row; font-size: 13px; }
+.more-pop .danger { color: var(--bad); }
+.menu-confirm { flex-wrap: wrap; padding: 8px 10px; }
+
+.show-cards-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.step-card { position: relative; display: grid; gap: 6px; align-content: start; min-height: 128px; padding: 16px; border: 1px solid var(--hair-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--text); text-align: left; cursor: pointer; }
+.step-card:hover { border-color: var(--hair-hover); }
+.step-card.open { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: linear-gradient(180deg, rgba(91, 99, 245, 0.2), rgba(91, 99, 245, 0.08)); }
+.step-card.ready { border-color: var(--edge-ok); } .step-card.needs { border-color: var(--edge-warn); } .step-card.live { border-color: var(--edge-rose); }
+.step-card.open.ready, .step-card.open.needs { border-color: var(--accent); }
+.step-n { font-size: 11px; font-weight: 700; color: var(--text-3); }
+.step-ring { position: absolute; top: 14px; right: 14px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--off-edge); display: grid; place-items: center; font-size: 11px; color: #fff; }
+.step-card.open .step-ring { background: var(--accent); border-color: var(--accent); }
+.step-title { font-size: 15px; font-weight: 600; }
+.step-line { font-size: 12.5px; color: var(--text-2); min-height: 18px; }
+.step-card .status { justify-self: start; margin-top: 6px; }
+.show-panel { padding: 20px 22px; display: grid; gap: 16px; }
+.panel-head { display: flex; align-items: center; gap: 8px; }
+.connect-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+
+.golive-cta { display: inline-flex; align-items: center; gap: 12px; height: 36px; padding: 0 6px 0 12px; border: 1px solid var(--hair-strong); border-radius: var(--r-pill); background: transparent; color: var(--text); font-size: 12.5px; }
+.golive-cta .cta-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
+.golive-cta .cta-go { height: 26px; padding: 0 14px; display: inline-grid; place-items: center; border-radius: var(--r-pill); background: var(--rose); color: #fff; font-size: 13px; }
+.golive-cta.idle .cta-go { background: rgba(255, 255, 255, 0.12); }
+.golive-cta.on-air { padding: 0 14px; border-color: var(--edge-rose); background: var(--wash-rose); color: var(--rose); }
+.golive-cta .rec { width: 8px; height: 8px; border-radius: 50%; background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+
+.sheet-head { display: flex; align-items: center; gap: 10px; }
+.sheet-rows { display: grid; gap: 10px; }
+.sheet-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--panel-2); }
+.sheet-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.sheet-ctl { display: flex; align-items: center; gap: 8px; flex: none; }
+.sheet-tick { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1.5px solid var(--off-edge); display: grid; place-items: center; font-size: 12px; color: #fff; }
+.sheet-tick.done { background: var(--ok); border-color: var(--ok); color: #052e1b; }
+.sheet-start { align-self: stretch; }
+.sheet-air { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.dialog.golive.sheet { max-width: 600px; }
+
+.dialog.new-show { max-width: 460px; }
+.game-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.game-card { display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid var(--off-edge); border-radius: var(--r-md); background: transparent; color: var(--text); font-size: 14px; }
+.game-card[aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: linear-gradient(180deg, rgba(91, 99, 245, 0.2), rgba(91, 99, 245, 0.08)); }
+.game-card:disabled { opacity: 0.45; }
+.game-card .badge { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: rgba(255, 255, 255, 0.1); font-weight: 700; }
+
+@media (max-width: 1100px) { .show-cards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.golive-cta { flex: none; white-space: nowrap; }
+.golive-cta .cta-chip { font-size: 12px; }
+.golive-cta .cta-go { background: var(--white); color: #09090b; }
+.golive-cta.idle .cta-go { background: rgba(255, 255, 255, 0.14); color: var(--text-2); }
+.golive-cta.on-air { background: var(--wash-rose); }
+@media (max-width: 1560px) { .topbar .chips .chip .v { display: none; } }

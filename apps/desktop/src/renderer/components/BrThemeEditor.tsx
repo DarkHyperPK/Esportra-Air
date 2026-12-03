@@ -70,7 +70,7 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
     for (const l of targets) snap = await air.lobbyLook(l.id, { theme: draft });
     return snap!;
   });
-  if (!lobbies.length) return <p className="muted">Create a lobby in Events first; its graphics take the theme you set here.</p>;
+  if (!lobbies.length) return <p className="muted">Create a show with a lobby first; its graphics take the theme you set here.</p>;
   const src = templatePreviewUrl(s, `${graphic}|full`, { editorKey: key });
   return (
     <div className="bt">
