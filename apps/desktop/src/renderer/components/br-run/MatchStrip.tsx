@@ -5,10 +5,12 @@ import { useEffect, useState } from 'react';
 import type { Lobby, Snapshot } from '../../../shared/api.ts';
 import { gameState, type LobbyGame } from '../../../shared/br.ts';
 import { armedMatch, liveMatch, matchesOfDay, targetMatch } from '../../../shared/br-run.ts';
+import { stripOf } from '../../../shared/next-game.ts';
 import { keyLabel, keyOf } from '../../../shared/keymap.ts';
 import { air } from '../../bridge.ts';
 import type { Run } from '../../App.tsx';
 import { DayChips, StateBadge, matchLabel } from './parts.tsx';
+import { CloseDay } from './CloseDay.tsx';
 
 type Ask = null | { kind: 'void' | 'remake' | 'end'; id: string };
 
@@ -75,6 +77,7 @@ function ReasonRow({ ask, g, run, l, done }: { ask: NonNullable<Ask>; g: LobbyGa
 
 export function MatchStrip({ s, run, l, review }: { s: Snapshot; run: Run; l: Lobby; review: () => void }) {
   const [ask, setAsk] = useState<Ask>(null);
+  const [closing, setClosing] = useState<string | null>(null);
   const live = liveMatch(l), armed = armedMatch(l);
   const provisional = l.games.find((g) => gameState(g) === 'provisional');
   const scheduled = l.games.filter((g) => gameState(g) === 'scheduled' || gameState(g) === 'void');
@@ -88,6 +91,8 @@ export function MatchStrip({ s, run, l, review }: { s: Snapshot; run: Run; l: Lo
   const t = targetMatch(l);
   const confirmKey = keyLabel(keyOf(s.keymap, 'confirm'));
   const others = scheduled.filter((g) => g.id !== armed?.id);
+  const strip = stripOf(l, s.resumeDay);
+  const nextLabel = strip.next ? `M${strip.next.n}${strip.next.map ? ` · ${strip.next.map}` : ''}` : '';
   return (
     <section className={`card run-strip ${state ?? ''}`} aria-label="Match strip">
       <Resume s={s} run={run} />
@@ -112,15 +117,19 @@ export function MatchStrip({ s, run, l, review }: { s: Snapshot; run: Run; l: Lo
           {!live && provisional && <>
             <button className="btn" onClick={review}>Review results</button>
             <button className="btn" onClick={() => setAsk({ kind: 'remake', id: provisional.id! })}>Remake</button>
-            <button className="btn primary" title={`Confirm (${confirmKey})`} onClick={() => void run(async () => { await air.lobbyConfirm(l.id, provisional.id!); })}>Confirm match {provisional.n} <span className="kbd">{confirmKey}</span></button></>}
-          {!live && !provisional && !armed && first && <button className="btn primary" onClick={() => void run(async () => { await air.lobbyArm(l.id, first.id!); })}>Arm Match {first.n}</button>}
+            <button className="btn primary" title={`Confirm (${confirmKey})`} onClick={() => void run(async () => { await air.lobbyConfirm(l.id, provisional.id!); })}>Confirm match {provisional.n} <span className="kbd">{confirmKey}</span></button>
+            {strip.next && <><span className="faint" aria-hidden="true">→</span><button className="btn" disabled title={strip.why ?? ''}>Next match <span className="faint">{nextLabel}</span></button></>}</>}
+          {!live && !provisional && !armed && strip.next && <button className="btn primary" onClick={() => void run(async () => { await air.lobbyNextMatch(l.id); })}>Next match <span className="t-sm">{nextLabel}</span></button>}
+          {!live && !provisional && !armed && !strip.next && first && <button className="btn primary" onClick={() => void run(async () => { await air.lobbyArm(l.id, first.id!); })}>Arm Match {first.n}</button>}
           {!live && armed && <>
             {others.length > 0 && <select className="cell" aria-label="Arm another match" value="" onChange={(e) => e.target.value && void run(async () => { await air.lobbyArm(l.id, e.target.value); })}><option value="">Arm another ▾</option>{others.map((g) => <option key={g.id} value={g.id}>{matchLabel(g)}{gameState(g) === 'void' ? ' (void)' : ''}</option>)}</select>}
             <button className="btn quiet" onClick={() => void run(async () => { await air.lobbyDisarm(l.id); })}>Disarm</button>
             <button className="btn" onClick={() => setAsk({ kind: 'void', id: armed.id! })}>Skip</button></>}
+          {strip.closeDay && <button className="btn" title={`Close ${strip.closeDay.title}: standings, MVP and every match of the day`} onClick={() => setClosing(strip.closeDay!.id)}>Close day</button>}
         </div>
       </div>
       {ask && l.games.find((g) => g.id === ask.id) && <ReasonRow ask={ask} g={l.games.find((g) => g.id === ask.id)!} run={run} l={l} done={() => setAsk(null)} />}
+      {closing && <CloseDay s={s} run={run} lobby={l} dayId={closing} close={() => setClosing(null)} />}
       <div className="run-strip-foot">
         {day && <><span className="faint t-sm">{day.title}</span><DayChips lobby={l} dayId={day.id} /></>}
         {(l.days?.length ?? 0) > 1 && l.days!.filter((d) => d.id !== day?.id).slice(0, 2).map((d) => <span key={d.id} className="faint t-xs">{d.title} · {matchesOfDay(l, d).filter((g) => gameState(g) === 'confirmed').length}/{d.matchIds.length}</span>)}

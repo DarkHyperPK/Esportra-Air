@@ -22,6 +22,8 @@ export interface NewShowContext {
   lobbies: { list(): Lobby[]; create(input: { eventId: string; game: GameId; title?: string; games?: number; maps?: string[] }): Promise<Lobby>; select(id: string | null): Promise<void> };
   selectedLobbyId(): string | null;
   format(lobbyId: string, dayId: string, spec: FormatSpec): void;
+  /** Where this show was left (match, lobby, day), checked against what still exists. */
+  resume?(eventId: string): { matchId?: string; lobbyId?: string; dayId?: string };
 }
 
 /** The lobby a new PUBG MOBILE show starts with: six matches from 16:00, 45 minutes apart, the game's first maps in rotation. */
@@ -69,7 +71,7 @@ export class NewShow {
 
   /**
    * Opens an existing show: switches the game when nothing is live, then selects the event's match (the selected one when it
-   * belongs to the event, else the next unfinished, else the latest) or lobby. While game data runs a show of the other
+   * belongs to the event, else where the show was left, else the next unfinished, else the latest) or lobby (same order). While game data runs a show of the other
    * game cannot open; one of the same game switches only after it stops, like selecting a match.
    */
   async open(eventId: string): Promise<{ game: GameId | null }> {
@@ -80,11 +82,13 @@ export class NewShow {
       if (this.ctx.gameLocked()) throw new Error('Stop game data first: this show is for another game.');
       await this.ctx.chooseGame(game);
     }
+    const back = this.ctx.resume?.(eventId) ?? {};
     if (game && gameOf(game)?.shape === 'lobby') {
-      const pick = lobbies.find((l) => l.id === this.ctx.selectedLobbyId()) ?? lobbies[0];
+      const pick = lobbies.find((l) => l.id === this.ctx.selectedLobbyId()) ?? lobbies.find((l) => l.id === back.lobbyId) ?? lobbies[0];
       if (pick && pick.id !== this.ctx.selectedLobbyId()) await this.ctx.lobbies.select(pick.id);
     } else if (matches.length) {
       const pick = matches.find((m) => m.id === this.ctx.selectedMatchId())
+        ?? matches.find((m) => m.id === back.matchId)
         ?? [...matches].sort((a, b) => Number(!!a.finishedAt) - Number(!!b.finishedAt) || (a.source?.scheduledAt ?? '').localeCompare(b.source?.scheduledAt ?? '') || b.createdAt - a.createdAt)[0]!;
       if (pick.id !== this.ctx.selectedMatchId()) await this.ctx.selectMatch(pick.id);
     }

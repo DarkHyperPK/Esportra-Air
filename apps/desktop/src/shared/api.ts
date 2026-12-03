@@ -439,6 +439,9 @@ export interface Snapshot {
   lobbies: Lobby[];
   /** Every event as a show card (all games), for Shows. */
   shows: import('./show-status.ts').ShowCard[];
+  /** What Live offers after a map or a series (Valorant), and the day the open lobby was left on. */
+  nextGame: import('./next-game.ts').NextCard | null;
+  resumeDay: string | null;
   selectedLobbyId: string | null;
   /** The full screen Air last took on the selected lobby's room (src/main/br-graphics.ts). */
   lobbyOnAir: string | null;
@@ -566,6 +569,9 @@ export interface AirApi {
   newShow(input: { game: GameId; name: string }): Promise<Snapshot>;
   /** Opens a show: switches the game when nothing is live, selects its match or lobby. */
   openShow(eventId: string): Promise<Snapshot>;
+  /** Live (Valorant): after a map, back to the game for the next map; after the series, select the event's next match. */
+  nextMap(): Promise<Snapshot>;
+  nextMatch(): Promise<Snapshot>;
   /** Teams/Players: add or save a team (same id) or a player; delete them. Matches that follow them update. */
   saveTeam(input: Partial<LibTeam>): Promise<Snapshot>;
   removeTeam(id: string): Promise<Snapshot>;
@@ -689,6 +695,8 @@ export interface AirApi {
   /** The run sheet (27 Nov): arm a match, remake, void with a reason, end it, confirm, edit a confirmed one with a reason. */
   lobbyArm(lobbyId: string, matchId: string): Promise<Snapshot>;
   lobbyDisarm(lobbyId: string): Promise<Snapshot>;
+  /** Arms the next scheduled match of the day (PUBG MOBILE Live's Next match). */
+  lobbyNextMatch(lobbyId: string): Promise<Snapshot>;
   lobbyRemake(lobbyId: string, matchId: string): Promise<Snapshot>;
   lobbyVoid(lobbyId: string, matchId: string, reason: string): Promise<Snapshot>;
   lobbyEndMatch(lobbyId: string, matchId: string): Promise<Snapshot>;

@@ -66,6 +66,7 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'lobbyPreview': return p.lobbyPreview(String(a[0]), a[1]);
     case 'lobbyArm': await p.lobbyArm(String(a[0]), String(a[1])); break;
     case 'lobbyDisarm': p.brRun.disarm(String(a[0])); break;
+    case 'lobbyNextMatch': await p.lobbyNextMatch(String(a[0])); break;
     case 'lobbyRemake': p.brRun.remake(String(a[0]), String(a[1])); break;
     case 'lobbyVoid': p.brRun.voidMatch(String(a[0]), String(a[1]), a[2]); break;
     case 'lobbyEndMatch': await p.brRun.endMatch(String(a[0]), String(a[1])); break;
@@ -136,6 +137,8 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'restartOnboarding': await p.restartOnboarding(); break;
     case 'newShow': await p.newShow(a[0]); break;
     case 'openShow': await p.openShow(String(a[0] ?? '')); break;
+    case 'nextMap': await p.nextMap(); break;
+    case 'nextMatch': await p.nextMatch(); break;
     case 'createEvent': await p.createEvent(String(a[0] ?? '')); break;
     case 'saveTeam': await p.saveTeam(a[0] ?? {}); break;
     case 'removeTeam': await p.removeTeam(String(a[0] ?? '')); break;

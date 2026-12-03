@@ -16,6 +16,7 @@ import type { EventJournal } from './event-journal.ts';
 import type { Lobbies } from './br-lobbies.ts';
 import type { Store } from './store.ts';
 import type { SavedAutopilot } from './br-autopilot.ts';
+import { stripOf } from '../shared/next-game.ts';
 
 /** The part of the observer feed the run sheet drives. */
 export interface FeedControl {
@@ -102,6 +103,18 @@ export class BrRun {
     const games = l.games.map((x) => (x.id === g.id ? { ...this.strip(x, 'voidReason'), state: 'armed' as const } : gameState(x) === 'armed' ? { ...x, state: 'scheduled' as const } : x));
     this.lobbies.commit({ ...l, games }, 'match.arm', { game: g.n, matchId: g.id });
     this.ctx.log(`${l.title}: match ${g.n} armed`);
+  }
+
+  /**
+   * Next match (S6): arms the next scheduled match of the day, in run order. Refused while a match is live, waiting for
+   * Confirm (confirm arms the next one by itself) or already armed, so it never moves what Air saves into by surprise.
+   */
+  nextMatch(lobbyId: string, preferDay?: string | null): { matchId: string } {
+    const l = this.lobbies.find(lobbyId);
+    const strip = stripOf(l, preferDay);
+    if (!strip.canArm || !strip.next?.id) throw new Error(strip.why ?? 'No match left today.');
+    this.arm(lobbyId, strip.next.id);
+    return { matchId: strip.next.id };
   }
 
   disarm(lobbyId: string) {

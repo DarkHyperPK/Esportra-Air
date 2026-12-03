@@ -34,6 +34,8 @@ import { Lobbies } from './br-lobbies.ts';
 import { rosterView } from './br-roster-view.ts';
 import { BrFormat } from './br-format.ts';
 import { NewShow } from './new-show.ts';
+import { NextGame } from './next-game.ts';
+import { ShowMemoryKeeper } from './show-memory.ts';
 import { showCards } from '../shared/show-status.ts';
 import { TeamListAdder } from './team-list.ts';
 import type { AddTeamsInput } from '../shared/team-list.ts';
@@ -191,6 +193,9 @@ export class Production extends EventEmitter {
   /** Format (match generator, copy a lobby, saved points tables) and adding teams by hand or from a list: src/main/br-format.ts, src/main/team-list.ts. */
   readonly brFormat: BrFormat;
   readonly showMaker: NewShow;
+  /** Next map and Next match (src/main/next-game.ts); where each show was left (src/main/show-memory.ts). */
+  readonly nextGame: NextGame;
+  readonly showMemory: ShowMemoryKeeper;
   readonly teamList: TeamListAdder;
   readonly stages: EsportraStages;
   readonly pcobRecorder: PcobRecorder;
@@ -292,12 +297,31 @@ export class Production extends EventEmitter {
     });
     this.brFormat = new BrFormat({ lobbies: this.lobbies, store: deps.store, changed: () => this.emit('change') });
     // New show and Open show (3 Dec): src/main/new-show.ts.
+    this.showMemory = new ShowMemoryKeeper(() => deps.store.data, deps.now);
+    deps.store.onBeforeSave(() => this.showMemory.note());
+    this.nextGame = new NextGame({
+      match: () => this.match, matches: () => deps.store.data.matches,
+      room: () => {
+        const teams = (this.room?.teams ?? []) as Array<{ series?: number; score?: number }>;
+        const r = this.room ? roomReadout(this.room, null) : null;
+        return { series: [Number(teams[0]?.series) || 0, Number(teams[1]?.series) || 0], score: r ? [Number(r.score[0]) || 0, Number(r.score[1]) || 0] : null };
+      },
+      kept: () => this.mapRecords.view(this.match)?.maps ?? [],
+      stopped: () => !!this.stopped && this.stopped.matchId === this.match?.id,
+      playlist: () => (this.match ? this.matchData.of(this.match).veto.filter((v) => v.action !== 'ban').map((v) => v.map) : []),
+      locked: () => this.gameLocked(),
+      selectMatch: (id) => this.selectMatch(id),
+      fullScreenOn: () => !!this.room?.airFullscreen,
+      takeOff: () => this.fullscreen(null, false, true),
+      log: (t) => this.log.add(t), changed: () => this.emit('change'),
+    });
     this.showMaker = new NewShow({
       gameLocked: () => this.gameLocked(), game: () => this.setup.game ?? null, chooseGame: (id) => this.chooseGame(id),
       createEvent: (name) => this.createEvent(name), deleteEvent: (id) => this.deleteEvent(id), createMatch: (input) => this.createMatch(input),
       selectMatch: (id) => this.selectMatch(id), selectedMatchId: () => deps.store.data.selectedMatchId ?? null,
       matches: () => deps.store.data.matches, lobbies: this.lobbies, selectedLobbyId: () => deps.store.data.selectedLobbyId ?? null,
       format: (id, day, spec) => this.brFormat.generate(id, day, spec),
+      resume: (eventId) => this.showMemory.resume(eventId),
     });
     this.teamList = new TeamListAdder({
       store: deps.store, libraryChanged: () => this.libraryChanged(),
@@ -1319,6 +1343,11 @@ export class Production extends EventEmitter {
   async newShow(input: unknown) { return this.showMaker.create((input ?? {}) as Parameters<NewShow['create']>[0]); }
   /** Open a show: its game and its match or lobby come up. */
   async openShow(eventId: string) { return this.showMaker.open(String(eventId)); }
+  /** Live after a map: back to the game for the next map (S6). After a series: select the event's next match. */
+  async nextMap() { return this.nextGame.nextMap(); }
+  async nextMatch() { return this.nextGame.nextMatch(); }
+  /** PUBG MOBILE Live: arm the next scheduled match of the day (S6). */
+  async lobbyNextMatch(lobbyId: string) { const mem = this.deps.store.data.showMemory; const l = this.lobbies.find(lobbyId); return this.brRun.nextMatch(lobbyId, mem?.[l.eventId]?.dayId); }
 
   /** Deletes a match from this PC. The match on air cannot be deleted while game data or a test round runs. */
   async deleteMatch(id: string) {
@@ -2166,6 +2195,8 @@ export class Production extends EventEmitter {
       esportraVeto: this.esportraSync.vetoView(this.match),
       esportraStages: this.stages.view(),
       mapRecords: this.mapRecords.view(this.match),
+      nextGame: this.nextGame.card(),
+      resumeDay: this.lobbies.selected ? this.showMemory.resume(this.lobbies.selected.eventId).dayId ?? null : null,
       pauseHint: this.room?.airPause ? null : this.pauseHint.view(),
       mode: this.mode,
       join: this.joinHost.view(),

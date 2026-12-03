@@ -18,6 +18,7 @@ import type { EventInfo } from '../shared/model.ts';
 import { DEFAULT_ACCENT, migrateToEvents } from './event-model.ts';
 import { splitRiot } from '../shared/riot.ts';
 import { linkMatch } from './team-library.ts';
+import { validShowMemory } from '../shared/show-memory.ts';
 
 export interface Saved {
   version: 1;
@@ -41,6 +42,8 @@ export interface Saved {
   /** Each lobby's autopilot run in progress, and the full screen each lobby room shows (so a restart knows). */
   brAutopilot?: Record<string, import('./br-autopilot.ts').SavedAutopilot>;
   lobbyShown?: Record<string, string | null>;
+  /** Where each show was left (S6): the selected match, or lobby and day, by event id (src/shared/show-memory.ts). */
+  showMemory?: import('../shared/show-memory.ts').ShowMemory;
   owned: Owned;
   /** The game picture for ESPORTRA · Live (3 Dec): the name of an existing OBS capture input, remembered per PC. Air never edits that input. */
   obsCapture?: string;
@@ -190,6 +193,7 @@ export class Store {
   private readonly writeFile: (file: string, text: string) => void;
   private lastBackupAt = 0;
   private readonly saved = new Set<() => void>();
+  private readonly beforeSave = new Set<() => void>();
 
   constructor(file: string, options: StoreOptions = {}) {
     this.file = file;
@@ -264,12 +268,16 @@ export class Store {
     this.save();
   }
 
+  /** Called just before every save, so a listener can note something in the data that the save then carries. */
+  onBeforeSave(fn: () => void) { this.beforeSave.add(fn); return () => void this.beforeSave.delete(fn); }
+
   /** Called after every save (the auto-backup folder follows it). */
   onSaved(fn: () => void) { this.saved.add(fn); return () => void this.saved.delete(fn); }
 
   /** Brings an older save up to the current scene model, keeping what the producer chose. */
   private migrate() {
     if (this.data.showTemplates !== undefined) this.data.showTemplates = loadShowTemplates(this.data.showTemplates);
+    if (this.data.showMemory !== undefined) this.data.showMemory = validShowMemory(this.data.showMemory);
     const setup = this.data.setup;
     const known = new Map((setup.screens ?? []).map((x) => [x.id, x]));
     setup.screens = DEFAULT_SCREENS.map((def) => {
@@ -323,6 +331,7 @@ export class Store {
 
   /** Writes air.json (flushed to disk before it replaces the old file) and, at most every 30 s, a backup of it. */
   save(forceBackup = false) {
+    for (const fn of this.beforeSave) { try { fn(); } catch { /* a listener never stops a save */ } }
     const text = JSON.stringify(this.data, null, 1);
     this.writeFile(this.file, text);
     const now = this.now();
