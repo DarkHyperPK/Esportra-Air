@@ -8,6 +8,8 @@ export interface GameDef {
   name: string;
   /** True when Air can read this game's data and has its graphics. */
   available: boolean;
+  /** Parked (2 Dec): kept so saved data still loads, but not offered in the game switcher, first run or any game picker. */
+  hidden?: boolean;
   /** How the game knows each player, so live data can be matched to the lineup. */
   identity: { label: string; placeholder: string; help: string } | null;
   /** What the match itself provides (from the observer's PC). */
@@ -59,7 +61,7 @@ export const GAMES: GameDef[] = [
     shape: 'lobby', words: { game: 'Match', win: 'WWCD', elim: 'Elims' }, scoring: 'pmgc', feed: 'pcob', maps: ['Erangel', 'Miramar', 'Sanhok', 'Vikendi', 'Livik', 'Rondo', 'Nusa', 'Karakin'],
   },
   {
-    id: 'freefire', name: 'Free Fire', available: true,
+    id: 'freefire', name: 'Free Fire', available: true, hidden: true,
     identity: { label: 'In-game name', placeholder: 'Name', help: 'As it shows in the game.' },
     matchData: 'Placements and kills per game (typed)',
     playerPcData: null,
@@ -71,6 +73,8 @@ export const GAMES: GameDef[] = [
   coming('dota2', 'Dota 2'),
 ];
 
+/** The games a producer can pick: parked ones (Free Fire) are left out, saved data of theirs still loads through `gameOf`. */
+export const PICKABLE_GAMES = GAMES.filter((g) => !g.hidden);
 export const gameOf = (id: GameId | null | undefined) => GAMES.find((g) => g.id === id) ?? null;
 export const gameName = (id: GameId) => gameOf(id)?.name ?? id;
 

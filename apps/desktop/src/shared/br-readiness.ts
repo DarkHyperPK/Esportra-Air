@@ -4,7 +4,7 @@
 import type { LibPlayer, Lobby } from './api.ts';
 import { gameState, type SavedPointsTable } from './br.ts';
 import { tableGap, tableName } from './br-format.ts';
-import { SQUAD_SIZE } from './sheet-import.ts';
+import { SQUAD_SIZE } from './team-list.ts';
 import { isCoach } from './games.ts';
 import { normName } from './pcob.ts';
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Page, Snapshot } from '../../shared/api.ts';
-import { GAMES } from '../../shared/games.ts';
+import { PICKABLE_GAMES } from '../../shared/games.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { ICONS, LOGO } from './ui.tsx';
@@ -61,7 +61,7 @@ function GameSwitcher({ s, run }: { s: Snapshot; run: Run }) {
       {open && (
         <div className="game-menu" role="menu" aria-label="Game for the whole app" onClick={(e) => e.stopPropagation()}>
           <p className="faint">Game for the whole app</p>
-          {GAMES.map((g) => (
+          {PICKABLE_GAMES.map((g) => (
             <button key={g.id} role="menuitemradio" aria-checked={s.game?.id === g.id} disabled={!g.available || (!!s.gameLocked && s.game?.id !== g.id)} onClick={async () => { if (await run(() => air.chooseGame(g.id))) setOpen(false); }}>
               <span>{g.name}</span><span className="faint">{!g.available ? 'Coming later' : s.game?.id === g.id ? '✓' : ''}</span>
             </button>

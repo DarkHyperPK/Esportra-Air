@@ -9,7 +9,7 @@ import type { Run } from '../../App.tsx';
 /** The Esportra stage read is built (the card's button calls `onEsportra`). */
 export const ESPORTRA_STAGES = true;
 
-export function StartCards({ s, run, eventId, open, importList, onEsportra }: { s: Snapshot; run: Run; eventId: string; open: (lobbyId: string) => void; importList: () => void; onEsportra?: () => void }) {
+export function StartCards({ s, run, eventId, open, addList, quickTeam, onEsportra }: { s: Snapshot; run: Run; eventId: string; open: (lobbyId: string) => void; addList: () => void; quickTeam: () => void; onEsportra?: () => void }) {
   const game = gameOf(s.setup.game);
   const teams = s.library.teams.length;
   const make = (title: string) => run(async () => {
@@ -34,9 +34,10 @@ export function StartCards({ s, run, eventId, open, importList, onEsportra }: { 
         <section className="card body-pad stack g-3 pp-start" aria-label="Prepare it here">
           <span className="pill">For events that run outside Esportra</span>
           <h3 className="title-md">Prepare it here</h3>
-          <p className="muted">Bring in what you already have, or build it in Air. Air checks it as it goes, so mistakes show up now and not on air.</p>
-          <div className="pp-opt"><span><b>Paste or drop a list</b><br /><span className="muted t-sm">A sheet, a CSV or a registration export. Air finds the columns for you.</span></span><button className="btn primary" onClick={importList}>Choose</button></div>
-          <div className="pp-opt"><span><b>Pick teams from Teams/Players</b><br /><span className="muted t-sm">{teams ? `Teams you already saved. ${teams} team${teams === 1 ? '' : 's'} saved.` : 'Nothing saved yet. Import a list first, or add teams in Teams/Players.'}</span></span><button className="btn" disabled={!teams} onClick={() => void make('Group A')}>Choose</button></div>
+          <p className="muted">Type the teams here, or paste them as a list. Air checks it as it goes, so mistakes show up now and not on air.</p>
+          <div className="pp-opt"><span><b>Quick team</b><br /><span className="muted t-sm">Type one team and its players. Tab moves on, Enter saves.</span></span><button className="btn primary" onClick={quickTeam}>Choose</button></div>
+          <div className="pp-opt"><span><b>Add from a list</b><br /><span className="muted t-sm">Paste text or drop a .txt file: a team, then its players underneath.</span></span><button className="btn" onClick={addList}>Choose</button></div>
+          <div className="pp-opt"><span><b>Pick teams from Teams/Players</b><br /><span className="muted t-sm">{teams ? `Teams you already saved. ${teams} team${teams === 1 ? '' : 's'} saved.` : 'Nothing saved yet. Add a quick team or a list first, or add teams in Teams/Players.'}</span></span><button className="btn" disabled={!teams} onClick={() => void make('Group A')}>Choose</button></div>
           <div className="pp-opt"><span><b>Start empty</b><br /><span className="muted t-sm">Add teams, players and lobbies one by one.</span></span><button className="btn" onClick={() => void make('Lobby')}>Choose</button></div>
         </section>
       </div>

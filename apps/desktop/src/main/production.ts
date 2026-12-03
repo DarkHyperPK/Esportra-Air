@@ -31,7 +31,8 @@ import { GamePacks } from './game-packs.ts';
 import { Lobbies } from './br-lobbies.ts';
 import { rosterView } from './br-roster-view.ts';
 import { BrFormat } from './br-format.ts';
-import { SheetImporter, type ImportInput, type PictureInput } from './sheet-import.ts';
+import { TeamListAdder } from './team-list.ts';
+import type { AddTeamsInput } from '../shared/team-list.ts';
 import { EventJournal } from './event-journal.ts';
 import { EventFiles } from './event-files.ts';
 import { BrGraphics, mergeLook, validLook as validLobbyLook, validTheme } from './br-graphics.ts';
@@ -183,9 +184,9 @@ export class Production extends EventEmitter {
   readonly brLive: BrLiveFeed;
   /** The run sheet: arm, remake, void, end, confirm, edit, adjust, days, resume (src/main/br-run.ts). */
   readonly brRun: BrRun;
-  /** Format (match generator, copy a lobby, saved points tables) and the list import: src/main/br-format.ts, src/main/sheet-import.ts. */
+  /** Format (match generator, copy a lobby, saved points tables) and adding teams by hand or from a list: src/main/br-format.ts, src/main/team-list.ts. */
   readonly brFormat: BrFormat;
-  readonly sheets: SheetImporter;
+  readonly teamList: TeamListAdder;
   readonly stages: EsportraStages;
   readonly pcobRecorder: PcobRecorder;
   /** vMix's browser inputs pointed at Air's pages (src/main/vmix.ts). */
@@ -285,8 +286,8 @@ export class Production extends EventEmitter {
       autopilot: { pending: () => this.brAuto.pending, resume: () => this.brAuto.resume(), discard: () => this.brAuto.discard() },
     });
     this.brFormat = new BrFormat({ lobbies: this.lobbies, store: deps.store, changed: () => this.emit('change') });
-    this.sheets = new SheetImporter({
-      store: deps.store, storeImage: (raw, type) => this.storeImage(raw, type), libraryChanged: () => this.libraryChanged(),
+    this.teamList = new TeamListAdder({
+      store: deps.store, libraryChanged: () => this.libraryChanged(),
       lobbies: this.lobbies, game: () => this.setup.game ?? null, log: (t) => this.log.add(t),
     });
     // Use a stage from Esportra (28 Nov, read only): src/main/esportra-stages.ts.
@@ -1214,12 +1215,11 @@ export class Production extends EventEmitter {
     this.pcobRecorder.start();
   }
   // ── PUBG MOBILE preparation (28 Nov) ──
-  sheetPictures(input: PictureInput) { return this.sheets.pictures(input); }
-  /** Saves an import. Refused while a match is live or a test runs: Teams/Players must not change under a show. */
-  async sheetImport(input: ImportInput) {
+  /** Saves teams added by hand or from a list. Refused while a match is live or a test runs: Teams/Players must not change under a show. */
+  async teamListAdd(input: AddTeamsInput) {
     const live = this.lobbies.busy();
-    if (live || this.gameLocked()) throw new Error(live ? `Match ${live.games.find((g) => g.state === 'live' || g.state === 'finishing')?.n ?? ''} of ${live.title} is live. Import after it is confirmed, remade or ended.` : 'A test or game data is running. Stop it before importing.');
-    return this.sheets.import(input);
+    if (live || this.gameLocked()) throw new Error(live ? `Match ${live.games.find((g) => g.state === 'live' || g.state === 'finishing')?.n ?? ''} of ${live.title} is live. Add teams after it is confirmed, remade or ended.` : 'A test or game data is running. Stop it before adding teams.');
+    return this.teamList.add(input);
   }
   // ── Esportra stages (28 Nov, read only) ──
   esportraStages() { return this.stages.list(); }

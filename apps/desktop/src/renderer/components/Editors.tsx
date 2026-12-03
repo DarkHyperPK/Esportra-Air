@@ -9,11 +9,11 @@ import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
 import { ImagePick } from './MatchEditors.tsx';
 
-export function EditorDrawer({ title, close, children, footer }: { title: string; close: () => void; children: ReactNode; footer: ReactNode }) {
+export function EditorDrawer({ title, close, children, footer, className }: { title: string; close: () => void; children: ReactNode; footer: ReactNode; className?: string }) {
   const ref = useEscape(close);
   return (
     <div className="scrim right" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="editor" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={`editor${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <header><h2 className="title-md">{title}</h2><button className="btn quiet small" onClick={close} aria-label="Close">Esc</button></header>
         <div className="editor-body">{children}</div>
         <footer>{footer}</footer>

@@ -643,10 +643,8 @@ export interface AirApi {
   lobbyClearResult(id: string, game: number): Promise<Snapshot>;
   lobbySelect(id: string | null): Promise<Snapshot>;
   lobbyDelete(id: string): Promise<Snapshot>;
-  /** Import (28 Nov): looks through a pictures folder (asked for when `folder` is null; later calls pass the `token`) and matches what it finds. Null when cancelled. */
-  sheetPictures(input: import('../main/sheet-import.ts').PictureInput): Promise<import('../main/sheet-import.ts').PictureScan | null>;
-  /** Saves an import into Teams/Players (and lobbies). Refused while a match is live. */
-  sheetImport(input: import('../main/sheet-import.ts').ImportInput): Promise<import('../main/sheet-import.ts').ImportResult>;
+  /** Quick team and Add from a list (2 Dec): saves teams and players into Teams/Players (and one lobby). Refused while a match is live. */
+  teamListAdd(input: import('./team-list.ts').AddTeamsInput): Promise<import('./team-list.ts').AddTeamsResult>;
   /** Use a stage from Esportra (28 Nov, read only; nothing is sent back). The stages this producer can run, one stage in full, using it, reading it again, and following it again or stopping. */
   esportraStages(): Promise<import('../main/esportra-stages.ts').StageList>;
   esportraStageRead(stageId: string): Promise<import('../main/esportra-stages.ts').StageDetail>;

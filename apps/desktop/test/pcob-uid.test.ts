@@ -134,7 +134,7 @@ test('players: a UID is digits and one player’s own; roles follow the game', (
   assert.throws(() => validPlayer({ name: 'Mira', uid: 'abc123' }, lib, 'pubgm'), /only digits/);
   assert.equal(validPlayer({ id: 'p1', name: 'Juno', gameId: 'Juno', uid: '5031945047' }, lib, 'pubgm').uid, '5031945047', 'a player keeps their own UID when saved again');
   assert.equal(validPlayer({ name: 'A', role: 'IGL' }, lib, 'pubgm').role, 'IGL');
-  assert.equal(validPlayer({ name: 'A', role: 'Coach' }, lib, 'freefire').role, 'Coach');
+  assert.equal(validPlayer({ name: 'A', role: 'Coach' }, lib, 'pubgm').role, 'Coach');
   assert.equal(validPlayer({ name: 'A', role: 'Duelist' }, lib, 'pubgm').role, '', 'a Valorant role is not a PUBG MOBILE role');
   assert.equal(validPlayer({ name: 'A', gameId: 'Rook#EU1', role: 'Duelist' }, lib, 'valorant').role, 'Duelist', 'Valorant is unchanged');
   assert.deepEqual([...playerRoles('pubgm')], ['', 'IGL', 'Player', 'Sub', 'Coach']);

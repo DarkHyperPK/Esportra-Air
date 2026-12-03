@@ -6,6 +6,7 @@ import type { LibPlayer, LibTeam } from '../../shared/api.ts';
 import { air } from '../bridge.ts';
 import type { PageProps } from '../App.tsx';
 import { LibPlayerEditor, LibTeamEditor } from '../components/TeamEditors.tsx';
+import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
 import { Face, TeamMark } from './MatchWorkspace.tsx';
 
 type Filter = 'teams' | 'players';
@@ -17,6 +18,9 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
   const [pending, setPending] = useState<string | null>(null);
   const [teamEdit, setTeamEdit] = useState<LibTeam | 'new' | null>(null);
   const [playerEdit, setPlayerEdit] = useState<{ player: LibPlayer | null; teamId?: string | null } | null>(null);
+  const add = useAddTeams(s, run);
+  // Quick team and Add from a list write the in-game name as the game shows it (lobby games); Valorant needs Riot IDs.
+  const byHand = s.game?.shape === 'lobby';
   const [query, setQuery] = useState('');
   const [teamChip, setTeamChip] = useState<string>('all');
   const { teams, players } = s.library;
@@ -33,6 +37,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
             <button role="tab" aria-selected={filter === 'teams'} aria-pressed={filter === 'teams'} onClick={() => setFilter('teams')}>Teams</button>
             <button role="tab" aria-selected={filter === 'players'} aria-pressed={filter === 'players'} onClick={() => setFilter('players')}>Players</button>
           </div>
+          {byHand && <><button className="btn" onClick={add.quick}>Quick team</button><button className="btn" onClick={add.list}>Add from a list</button></>}
           {filter === 'teams' ? <button className="btn primary" onClick={() => setTeamEdit('new')}>Add team</button> : <button className="btn primary" onClick={() => setPlayerEdit({ player: null, teamId: teamChip !== 'all' && teamChip !== 'none' ? teamChip : null })}>Add player</button>}
         </div>
       </div>
@@ -114,6 +119,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
       )}
 
       {teamEdit && <LibTeamEditor s={s} run={run} team={teamEdit === 'new' ? null : teamEdit} close={() => setTeamEdit(null)} onSaved={(name) => { setChosen(null); setPending(name.trim()); }} />}
+      {add.drawers}
       {playerEdit && <LibPlayerEditor s={s} run={run} player={playerEdit.player} teamId={playerEdit.teamId} close={() => setPlayerEdit(null)} />}
     </div>
   );

@@ -14,6 +14,7 @@ import { BrInsights } from '../components/BrInsights.tsx';
 import { FormatTab } from '../components/br-prep/FormatTab.tsx';
 import { PointsTable } from '../components/br-prep/PointsTable.tsx';
 import { ReadinessStrip } from '../components/br-prep/Readiness.tsx';
+import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
 import { StartCards } from '../components/br-prep/StartCards.tsx';
 import { StageChip } from '../components/br-prep/EsportraStage.tsx';
 
@@ -24,7 +25,7 @@ function Tag({ color, tag }: { color: string; tag: string }) {
   return <span className="lb-tag" style={{ background: color || '#555' }}>{tag || '—'}</span>;
 }
 
-export function LobbyScreen({ s, run, lobby, back, importList }: { s: Snapshot; run: Run; lobby: Lobby; back: () => void; importList?: () => void }) {
+export function LobbyScreen({ s, run, lobby, back }: { s: Snapshot; run: Run; lobby: Lobby; back: () => void }) {
   const [tab, setTab] = useState<Tab>(lobby.teams.length ? 'run' : 'teams');
   const [insights, setInsights] = useState(false);
   useEffect(() => {
@@ -55,7 +56,7 @@ export function LobbyScreen({ s, run, lobby, back, importList }: { s: Snapshot; 
       </div>
       {tab === 'run' && <RunSheet s={s} run={run} lobby={lobby} />}
       {tab === 'results' && <Results run={run} lobby={lobby} word={word} goTeams={() => setTab('teams')} />}
-      {tab === 'teams' && <Teams s={s} run={run} lobby={lobby} goTab={setTab} importList={importList} />}
+      {tab === 'teams' && <Teams s={s} run={run} lobby={lobby} goTab={setTab} />}
       {tab === 'format' && <FormatTab s={s} run={run} lobby={lobby} goTeams={() => setTab('teams')} />}
       {tab === 'games' && <Games run={run} lobby={lobby} word={word} />}
       {tab === 'scoring' && <PointsTable s={s} run={run} lobby={lobby} />}
@@ -155,11 +156,15 @@ export function Results({ run, lobby, word, goTeams }: { run: Run; lobby: Lobby;
   );
 }
 
-function Teams({ s, run, lobby, goTab, importList }: { s: Snapshot; run: Run; lobby: Lobby; goTab: (t: Tab) => void; importList?: () => void }) {
+function Teams({ s, run, lobby, goTab }: { s: Snapshot; run: Run; lobby: Lobby; goTab: (t: Tab) => void }) {
+  const add = useAddTeams(s, run, { eventId: lobby.eventId, lobby });
   const [picked, setPicked] = useState<string[]>(lobby.teams.map((t) => t.teamId).filter((x): x is string => !!x));
   const [q, setQ] = useState('');
   const lib = s.library.teams.filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()) || t.tag.toLowerCase().includes(q.toLowerCase()));
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  // Teams added to this lobby from the drawers arrive in the lobby: follow it.
+  const lobbyKey = lobby.teams.map((t) => t.teamId).join(',');
+  useEffect(() => { setPicked(lobby.teams.map((t) => t.teamId).filter((x): x is string => !!x)); }, [lobbyKey]);
   const same = JSON.stringify(picked) === JSON.stringify(lobby.teams.map((t) => t.teamId));
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -169,7 +174,8 @@ function Teams({ s, run, lobby, goTab, importList }: { s: Snapshot; run: Run; lo
         <input className="cell" type="search" placeholder="Search teams" aria-label="Search teams" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 260 }} />
         <span className="muted t-sm">{picked.length} picked{picked.length > 25 ? ' · a lobby has up to 25' : ''}</span>
         <span style={{ flex: 1 }} />
-        {importList && <button className="btn small" onClick={importList}>Import more</button>}
+        <button className="btn small" onClick={add.quick}>Quick team</button>
+        <button className="btn small" onClick={add.list}>Add from a list</button>
         <button className="btn primary small" disabled={same || picked.length > 25} onClick={() => void run(() => air.lobbyTeams(lobby.id, picked))}>Save teams</button>
       </div>
       {!s.library.teams.length && <p className="muted">No teams yet. Add them in Teams/Players.</p>}
@@ -184,6 +190,7 @@ function Teams({ s, run, lobby, goTab, importList }: { s: Snapshot; run: Run; lo
       </div>
       <p className="faint t-xs">Teams keep following Teams/Players: renaming a team or changing its players there updates this lobby. Results stay with the team.</p>
     </section>
+    {add.drawers}
     </div>
   );
 }
@@ -215,12 +222,13 @@ function Games({ run, lobby, word }: { run: Run; lobby: Lobby; word: string }) {
 }
 
 /** The event's Lobbies tab (lobby games): its lobbies and New lobby. */
-export function LobbyList({ s, run, eventId, open, importList, openStage }: { s: Snapshot; run: Run; eventId: string; open: (id: string) => void; importList: () => void; openStage?: () => void }) {
+export function LobbyList({ s, run, eventId, open, openStage }: { s: Snapshot; run: Run; eventId: string; open: (id: string) => void; openStage?: () => void }) {
+  const add = useAddTeams(s, run, { eventId });
   const lobbies = s.lobbies.filter((l) => l.eventId === eventId);
   const game = gameOf(s.setup.game);
   const [name, setName] = useState('');
   const [count, setCount] = useState(6);
-  if (!lobbies.length) return <StartCards s={s} run={run} eventId={eventId} open={open} importList={importList} onEsportra={openStage} />;
+  if (!lobbies.length) return <><StartCards s={s} run={run} eventId={eventId} open={open} addList={add.list} quickTeam={add.quick} onEsportra={openStage} />{add.drawers}</>;
   const followed = s.esportraStages.followed.filter((f) => f.eventId === eventId);
   return (
     <section className="stack" style={{ gap: 10 }}>
@@ -228,7 +236,8 @@ export function LobbyList({ s, run, eventId, open, importList, openStage }: { s:
         <input className="cell" placeholder="Lobby name, e.g. Group A · Day 2" aria-label="Lobby name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 300 }} />
         <label className="row g-1"><span className="muted t-sm">{game?.words?.game ?? 'Match'}es</span><input className="cell" type="number" min={1} max={24} value={count} onChange={(e) => setCount(Math.max(1, Math.min(24, Number(e.target.value) || 1)))} style={{ width: 70 }} aria-label="Number of matches" /></label>
         <button className="btn primary" onClick={() => void run(async () => { await air.lobbyCreate({ eventId, game: s.setup.game!, title: name.trim() || 'Lobby', games: count }); setName(''); })}>New lobby</button>
-        <button className="btn" onClick={importList}>Import teams and players</button>
+        <button className="btn" onClick={add.quick}>Quick team</button>
+        <button className="btn" onClick={add.list}>Add from a list</button>
         {openStage && <button className="btn" onClick={openStage}>{followed.length ? 'Esportra stage' : 'Use a stage from Esportra'}</button>}
         {followed.map((f) => <StageChip key={f.stageId} s={s} stageId={f.stageId} />)}
       </div>
@@ -248,6 +257,7 @@ export function LobbyList({ s, run, eventId, open, importList, openStage }: { s:
           );
         })}
       </div>
+      {add.drawers}
     </section>
   );
 }

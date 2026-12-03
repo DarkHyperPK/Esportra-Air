@@ -14,9 +14,10 @@ export interface Scoring {
   tiebreak: Tiebreak[];
 }
 
-export const SCORING_PRESETS: Record<'pmgc' | 'ffws', { name: string; scoring: Scoring }> = {
+/** `hidden`: parked with Free Fire (2 Dec), not offered as a preset button; a lobby already on it keeps it. */
+export const SCORING_PRESETS: Record<'pmgc' | 'ffws', { name: string; hidden?: boolean; scoring: Scoring }> = {
   pmgc: { name: 'PMGC (PUBG MOBILE)', scoring: { placement: [10, 6, 5, 4, 3, 2, 1, 1], perElim: 1, tiebreak: ['wins', 'placementPts', 'elims', 'lastGame'] } },
-  ffws: { name: 'FFWS (Free Fire)', scoring: { placement: [12, 9, 8, 7, 6, 5, 4, 3, 2, 1], perElim: 1, tiebreak: ['wins', 'elims', 'lastGame'] } },
+  ffws: { name: 'FFWS (Free Fire)', hidden: true, scoring: { placement: [12, 9, 8, 7, 6, 5, 4, 3, 2, 1], perElim: 1, tiebreak: ['wins', 'elims', 'lastGame'] } },
 };
 
 export interface TeamResult { team: string; place: number; elims: number }

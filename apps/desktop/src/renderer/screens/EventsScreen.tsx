@@ -14,7 +14,6 @@ import { EventFileMenu, OpenEventFile } from '../components/EventFileUi.tsx';
 import { AccessRequest } from '../components/AccessRequest.tsx';
 import { TeamMark } from './MatchWorkspace.tsx';
 import { LobbyList, LobbyScreen } from './LobbyScreen.tsx';
-import { SheetImport } from '../components/br-prep/SheetImport.tsx';
 import { EsportraStage } from '../components/br-prep/EsportraStage.tsx';
 import { gameOf } from '../../shared/games.ts';
 
@@ -161,12 +160,9 @@ function EventDetail({ s, run, openSignIn, event, tab, setTab, back, remote, ope
   const lobbyGame = gameOf(s.setup.game)?.shape === 'lobby';
   const [lobbyId, setLobbyId] = useState<string | null>(null);
   const lobby = lobbyId ? s.lobbies.find((l) => l.id === lobbyId) ?? null : null;
-  // Import teams and players (28 Nov): from the event's lobbies, or from inside one lobby (which then takes the teams).
-  const [importing, setImporting] = useState(false);
   const [stageOpen, setStageOpen] = useState(false);
   if (lobbyGame && stageOpen) return <EsportraStage s={s} run={run} eventId={event.id} back={() => setStageOpen(false)} openSignIn={openSignIn} />;
-  if (lobbyGame && importing) return <SheetImport s={s} run={run} eventId={event.id} lobby={lobby} back={() => setImporting(false)} />;
-  if (lobbyGame && lobby) return <LobbyScreen s={s} run={run} lobby={lobby} back={() => setLobbyId(null)} importList={() => setImporting(true)} />;
+  if (lobbyGame && lobby) return <LobbyScreen s={s} run={run} lobby={lobby} back={() => setLobbyId(null)} />;
   // Finished matches go last; the rest by schedule, then newest first.
   const matches = s.matches.filter((m) => m.eventId === event.id).sort((a, b) => Number(!!a.finishedAt) - Number(!!b.finishedAt) || (a.source?.scheduledAt ?? '').localeCompare(b.source?.scheduledAt ?? '') || b.createdAt - a.createdAt);
   return (
@@ -188,7 +184,7 @@ function EventDetail({ s, run, openSignIn, event, tab, setTab, back, remote, ope
       </div>
       {tab === 'branding' && <EventBranding s={s} run={run} event={event} />}
       {tab === 'talent' && <EventTalent s={s} run={run} event={event} />}
-      {tab === 'matches' && lobbyGame && <LobbyList s={s} run={run} eventId={event.id} open={setLobbyId} importList={() => setImporting(true)} openStage={() => setStageOpen(true)} />}
+      {tab === 'matches' && lobbyGame && <LobbyList s={s} run={run} eventId={event.id} open={setLobbyId} openStage={() => setStageOpen(true)} />}
       {tab === 'matches' && !lobbyGame && (
         <section className="stack" style={{ gap: 8 }}>
           {!matches.length && !remote.length && <p className="muted ap-empty">No matches in this event yet. Press New match to add one.</p>}

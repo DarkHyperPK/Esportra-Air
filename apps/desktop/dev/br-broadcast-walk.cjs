@@ -1,5 +1,5 @@
 // PUBG MOBILE broadcast walk (28 Nov): one broadcast, end to end, in a browser against fresh dev hosts. First run,
-// import of a made-up sheet with pictures, format and points table, HUD template, OBS and vMix, a test game with the
+// a made-up list of teams added through Add from a list (and one Quick team), format and points table, HUD template, OBS and vMix, a test game with the
 // stand-in PCOB, day 1 (three matches armed, played, confirmed), Day 1 standings on air, an event file, day 2 with an
 // Air restart mid-match, the event file opened on a second fresh profile, day 2 finished, Champions; then the first
 // steps again with a stage from the stand-in Esportra. Exits 1 on any failed check, page error or 404.
@@ -30,7 +30,7 @@ const DEV = path.resolve(__dirname, 'host.ts');
 const TEAMS = [['NIGHT OWLS', 'NOW'], ['CRIMSON FIVE', 'CF5'], ['IRON PINE', 'IRP'], ['DUNE RUNNERS', 'DUNE'], ['SILVER FOX', 'SFX'], ['NORTH TIDE', 'NTD'], ['BLUE HARBOR', 'BHB'], ['STONE WOLVES', 'STW'], ['RED KESTREL', 'RKS'], ['LOW ORBIT', 'LOB'], ['WILD CARD', 'WCD'], ['GREY MOUNTAIN', 'GRM'], ['FERAL SIX', 'FR6'], ['ECHO VALLEY', 'ECV'], ['QUIET STORM', 'QST'], ['HIGH GROUND', 'HGD']];
 const SUFFIX = ['ACE', 'ROOK', 'VEX', 'KAI'];
 const ROLES = ['IGL', 'Player', 'Player', 'Player'];
-// The stand-in PCOB's default uIDs run 510000001… in team and player order: the sheet uses the same ones.
+// The stand-in PCOB's default uIDs run 510000001… in team and player order: the list uses the same ones.
 const uidOf = (t, p) => String(510000001 + t * 4 + p);
 const POINTS = [15, 12, 10, 8, 6, 4, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0];
 
@@ -44,21 +44,23 @@ function png(w, h, rgb, seed) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
-function makeSheet(dir) {
-  fs.mkdirSync(path.join(dir, 'pictures', 'logos'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'pictures', 'players'), { recursive: true });
-  const rows = ['Group,Team,Tag,Player IGN,UID,Role'];
+function makeList(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const lines = [];
+  const logos = [], photos = [];
   TEAMS.forEach(([name, tag], t) => {
     const hue = (t * 22) % 360, c = (k) => Math.round(120 + 100 * Math.sin((hue + k) * Math.PI / 180));
-    fs.writeFileSync(path.join(dir, 'pictures', 'logos', `${name}.png`), png(96, 96, [c(0), c(120), c(240)], t));
+    lines.push(`${name} (${tag})`);
+    logos.push(['data:image/png;base64,' + png(96, 96, [c(0), c(120), c(240)], t).toString('base64'), name]);
     SUFFIX.forEach((s, p) => {
-      rows.push(`Group A,${name},${tag},${tag}_${s},${uidOf(t, p)},${ROLES[p]}`);
-      fs.writeFileSync(path.join(dir, 'pictures', 'players', `${tag}_${s}.png`), png(64, 80, [c(p * 40), c(120 + p * 40), c(240 + p * 40)], t * 4 + p));
+      lines.push(`  ${tag}_${s}, ${uidOf(t, p)}, ${ROLES[p]}`);
+      photos.push(['data:image/png;base64,' + png(64, 80, [c(p * 40), c(120 + p * 40), c(240 + p * 40)], t * 4 + p).toString('base64'), `${tag}_${s}`]);
     });
   });
-  const file = path.join(dir, 'teams-and-players.csv');
-  fs.writeFileSync(file, rows.join('\n') + '\n');
-  return { csv: rows.join('\n') + '\n', file, pictures: path.join(dir, 'pictures') };
+  const text = lines.join('\n') + '\n';
+  const file = path.join(dir, 'teams-and-players.txt');
+  fs.writeFileSync(file, text);
+  return { text, file, logos, photos };
 }
 
 // ── checking ──
@@ -160,35 +162,49 @@ step(1, 'First run, PUBG MOBILE, new event', async (c) => {
   c.page = p;
 });
 
-step(2, 'Import the sheet with its pictures', async (c) => {
+step(2, 'Add the teams from a list', async (c) => {
   const p = c.page ?? await air(S.H);
-  S.sheet = makeSheet(OUT);
+  S.sheet = makeList(OUT);
   if (!c.page) { await rail(p, 'Events'); await p.locator('.ev-card').first().click(); await p.getByRole('tab', { name: 'Lobbies' }).click(); }
-  await p.getByRole('button', { name: 'Choose' }).first().click();
-  await p.getByLabel('Paste the list here').fill(S.sheet.csv);
-  await p.getByText('Found it').first().waitFor();
-  ok((await p.getByText('✓ Found it').count()) >= 5, 'columns found');
-  await p.getByText('Pictures · optional').waitFor();
-  await p.locator('details summary', { hasText: 'Type the folder' }).click();
-  await p.getByLabel('Pictures folder path').fill(S.sheet.pictures);
-  await p.getByRole('button', { name: 'Look here' }).click();
-  await p.locator('.pp-stat', { hasText: 'logos matched' }).waitFor();
-  await p.waitForFunction(() => /16 \/ 16/.test(document.querySelector('.pp-stats')?.textContent || ''), null, { timeout: 8000 });
-  ok(/64 \/ 64/.test(await p.locator('.pp-stats').innerText()), 'all 64 photos matched');
-  await shotIn(p, 2, 'import-preview');
-  await p.getByLabel('After importing').selectOption('groups');
-  await p.getByRole('button', { name: /^Import 16 teams, 64 players/ }).click();
-  await p.getByRole('heading', { name: 'Imported' }).waitFor();
+  // The lobby first (Group A), then the list into it.
+  let snap = await S.call('snapshot');
+  const event = snap.events.find((e) => e.name === 'Air Showcase Cup');
+  await S.call('lobbyCreate', [{ eventId: event.id, game: 'pubgm', title: 'Group A', games: 6 }]);
+  await p.getByRole('button', { name: 'Add from a list', exact: true }).click();
+  await p.getByLabel('Paste the list here').fill(S.sheet.text);
+  await p.getByRole('button', { name: /^All 16/ }).waitFor();
+  await p.getByRole('button', { name: /^Add 16 teams/ }).waitFor();
+  await p.getByLabel('After adding').selectOption({ label: 'Also add to Group A' });
+  await shotIn(p, 2, 'list-preview');
+  await p.getByRole('button', { name: /^Add 16 teams/ }).click();
+  await p.getByRole('heading', { name: 'Added' }).waitFor();
   const text = await p.locator('section[aria-live]').innerText();
-  ok(/16 new/.test(text) && /64 new/.test(text) && /16 logos and 64 photos/.test(text) && /Group A/.test(text), 'import result: ' + text);
-  await shotIn(p, 2, 'imported');
-  const snap = await S.call('snapshot');
+  ok(/16 new/.test(text) && /64 new/.test(text) && /Group A/.test(text), 'add result: ' + text);
+  await shotIn(p, 2, 'list-added');
+  await p.getByRole('button', { name: 'Done' }).click();
+  // Pictures are set one by one in Teams/Players (no folder import): logos and photos through the same upload as the editors.
+  snap = await S.call('snapshot');
+  for (const [data, name] of S.sheet.logos) { const t = snap.library.teams.find((x) => x.name === name); await S.call('saveTeam', [{ ...t, logo: await S.call('uploadImage', [data]) }]); }
+  for (const [data, ign] of S.sheet.photos) { const q = snap.library.players.find((x) => x.gameId === ign); await S.call('savePlayer', [{ ...q, photo: await S.call('uploadImage', [data]) }]); }
+  snap = await S.call('snapshot');
   ok(snap.library.teams.length === 16 && snap.library.players.length === 64, 'library has 16 teams and 64 players');
   ok(snap.library.players.every((x) => /^\d+$/.test(x.uid || '') && x.photo), 'every player has a UID and a photo');
   ok(snap.library.teams.every((t) => t.logo), 'every team has a logo');
   const l = snap.lobbies.find((x) => x.title === 'Group A');
   ok(l && l.teams.length === 16, 'Group A lobby has 16 teams');
-  await p.getByRole('button', { name: 'Done' }).click();
+  // Quick team: one more team typed by hand, with Tab and Enter, then removed again so the show keeps 16.
+  await p.getByRole('button', { name: 'Quick team', exact: true }).click();
+  await p.getByLabel('Team name').fill('Walk Quick');
+  await p.getByLabel('Player 1 name').fill('QK_ONE');
+  await p.getByLabel('Player 1 UID').fill('519000001');
+  await p.keyboard.press('Tab');
+  await p.getByLabel('Player 1 UID').press('Enter');
+  await until(async () => (await S.call('snapshot')).library.teams.some((t) => t.name === 'Walk Quick'), 'the quick team to be saved');
+  await shotIn(p, 2, 'quick-team');
+  snap = await S.call('snapshot');
+  const quick = snap.library.teams.find((t) => t.name === 'Walk Quick');
+  for (const q of snap.library.players.filter((x) => x.teamId === quick.id)) await S.call('removePlayer', [q.id]);
+  await S.call('removeTeam', [quick.id]);
 });
 
 
@@ -721,7 +737,7 @@ step(10, 'The same through "Use a stage from Esportra": Start day 1 and one conf
   ok(JSON.stringify(lob.scoring.placement) === JSON.stringify(POINTS) && lob.scoring.perElim === 1, 'the points table came from Esportra');
   ok(lob.days.length === 2 && lob.days.every((d) => d.matchIds.length === 3), 'two days of three matches from the schedule: ' + JSON.stringify(lob.days.map((d) => d.matchIds.length)));
   await shotIn(p, 10, 'esportra-used');
-  // Format and readiness (no UIDs come from Esportra: the sheet says so and asks for them).
+  // Format and readiness (no UIDs come from Esportra: Teams and players says so and asks for them).
   await p.getByRole('button', { name: '← Spring Cup' }).click();
   await p.getByRole('tab', { name: 'Lobbies' }).click();
   await p.locator('.li', { hasText: 'Group A' }).getByRole('button', { name: 'Open' }).click();

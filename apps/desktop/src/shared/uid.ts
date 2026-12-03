@@ -12,7 +12,7 @@ export function cleanUid(raw: unknown): { uid: string; problem: string | null } 
   if (!s) return { uid: '', problem: null };
   // A sheet that turned the id into a number: "5031945047.0" is the same id; "5.03E+09" lost its digits.
   if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
-  if (/^[\d.]+e\+?\d+$/i.test(s)) return { uid: '', problem: 'The sheet turned this id into a number (like 5.03E+09) and lost digits. Format the column as text and export again.' };
+  if (/^[\d.]+e\+?\d+$/i.test(s)) return { uid: '', problem: 'This UID was shortened to a number (like 5.03E+09) and lost digits. Copy it again as text.' };
   s = s.replace(/[\s'’]/g, '');
   if (!/^\d+$/.test(s)) return { uid: '', problem: 'A UID is only digits.' };
   if (!UID.test(s)) return { uid: '', problem: 'A UID is 5 to 20 digits.' };

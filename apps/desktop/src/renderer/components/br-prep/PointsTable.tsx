@@ -35,7 +35,7 @@ export function PointsTable({ s, run, lobby }: { s: Snapshot; run: Run; lobby: L
     <section className="card body-pad stack pp-table" style={{ gap: 12 }} aria-label="Points table">
       <div className="between"><span className="cap">Points table</span><span className={`state ${gap || hole >= 0 ? 'warn' : 'ok'}`}><i className={`dot ${gap || hole >= 0 ? 'warn' : 'ok'}`} />{hole >= 0 ? `Place ${hole + 1} needs a number` : gap ? `Places ${gap.from}${gap.to > gap.from ? `–${gap.to}` : ''} have no points` : 'Complete'}</span></div>
       <div className="rb-chips" role="group" aria-label="Start from">
-        {(Object.keys(SCORING_PRESETS) as Array<keyof typeof SCORING_PRESETS>).map((p) => <button key={p} type="button" className="rb-chip" aria-pressed={current === SCORING_PRESETS[p].name} onClick={() => load(SCORING_PRESETS[p].scoring)}>{p.toUpperCase()}</button>)}
+        {(Object.keys(SCORING_PRESETS) as Array<keyof typeof SCORING_PRESETS>).filter((p) => !SCORING_PRESETS[p].hidden || current === SCORING_PRESETS[p].name).map((p) => <button key={p} type="button" className="rb-chip" aria-pressed={current === SCORING_PRESETS[p].name} onClick={() => load(SCORING_PRESETS[p].scoring)}>{p.toUpperCase()}</button>)}
         {saved.map((t) => <button key={t.id} type="button" className="rb-chip" aria-pressed={current === t.name} title="Saved on this PC" onClick={() => load(t.scoring)}>★ {t.name}</button>)}
       </div>
       <span className="cap">Points for each place · type to change</span>
