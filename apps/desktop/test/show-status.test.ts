@@ -97,7 +97,8 @@ test('menu: five items, old pages map to their new place', () => {
 });
 
 // ── Start show: required blocks, optional never does (4 Dec) ──
-const pubg = (over: Record<string, unknown> = {}) => snap({ game: gameOf('pubgm'), lobbies: [lobbyOf()], selectedLobbyId: 'l1', ...over });
+const pubg = (over: Record<string, unknown> = {}) => snap({ game: gameOf('pubgm'), lobbies: [lobbyOf()], selectedLobbyId: 'l1', pcob: { state: 'off', host: '10.0.0.2:10086' }, ...over });
+const noAddress = { pcob: { state: 'off', host: '' } };
 const START = { allow: false, autopilot: false };
 
 test('blocker: graphics not running', () => {
@@ -130,12 +131,13 @@ test('blocker: a lobby with no teams, or no match left to arm', () => {
   assert.equal(sheetOf(pubg(), START).canStart, true);
 });
 
-test('blocker: game data wanted for PUBG MOBILE but no observer PC address', () => {
-  assert.equal(sheetOf(pubg(), { allow: true, autopilot: false }).canStart, false);
-  assert.equal(sheetOf(pubg(), { allow: true, autopilot: false }).blockerItems[0]!.card, 'connect');
-  assert.equal(sheetOf(pubg(), { allow: true, autopilot: false, host: '192.168.1.20:10086' }).canStart, true, 'typed in the sheet');
-  assert.equal(sheetOf(pubg({ pcob: { state: 'off', host: '10.0.0.2:10086' } }), { allow: true, autopilot: false }).canStart, true, 'saved address');
-  assert.equal(sheetOf(pubg(), START).canStart, true, 'no data wanted, no address needed');
+test('blocker: PUBG MOBILE show without an observer PC address', () => {
+  assert.equal(sheetOf(pubg(noAddress), { allow: true, autopilot: false }).canStart, false);
+  assert.equal(sheetOf(pubg(noAddress), { allow: true, autopilot: false }).blockerItems[0]!.card, 'connect');
+  assert.equal(sheetOf(pubg(noAddress), { allow: true, autopilot: false, host: '192.168.1.20:10086' }).canStart, true, 'typed in the sheet');
+  assert.equal(sheetOf(pubg(), { allow: true, autopilot: false }).canStart, true, 'saved address');
+  assert.equal(sheetOf(pubg(noAddress), START).canStart, false, 'the address is needed even before Allow is on');
+  assert.equal(sheetOf(pubg(), START).canStart, true, 'saved address, data not allowed yet');
 });
 
 test('optional items never block: OBS, scenes, autopilot, UIDs, photos, talent, sponsors, branding', () => {
@@ -154,7 +156,7 @@ test('optional items never block: OBS, scenes, autopilot, UIDs, photos, talent, 
 test('cards and blockers agree: Needs you exactly when a blocker points at the card', () => {
   const cases = [
     snap({ match: matchOf(true, ['Team A', 'Team B']) }), snap({ match: matchOf(true) }), snap({ match: matchOf(true), engine: { state: 'failed' } }),
-    pubg(), pubg({ lobbies: [lobbyOf(0)] }), pubg({ engine: { state: 'failed' } }),
+    pubg(), pubg(noAddress), pubg({ lobbies: [lobbyOf(0)] }), pubg({ engine: { state: 'failed' } }),
   ];
   for (const c of cases) {
     const cards = cardsOf(c);

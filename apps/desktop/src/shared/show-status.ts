@@ -80,7 +80,7 @@ export interface Blocker { text: string; card: 'teams' | 'connect' }
 /**
  * Producer rule (4 Dec): what is required to start blocks Start show; everything optional (OBS and scenes, the game
  * picture, autopilot, missing Riot IDs, UIDs and photos, talent, sponsors, branding) never does.
- * `allow` and `host` are the Go live sheet's choices: the observer PC address matters only when game data is wanted.
+ * `allow` and `host` are the Go live sheet's choices: a PUBG MOBILE show always needs the observer PC address.
  */
 export function blockersOf(s: Snapshot, choices: { allow?: boolean; host?: string } = {}): Blocker[] {
   const sub = subjectOf(s);
@@ -93,7 +93,7 @@ export function blockersOf(s: Snapshot, choices: { allow?: boolean; host?: strin
     if (!sub.lobby.teams.length) out.push({ text: 'Add the teams that play this lobby in Teams.', card: 'teams' });
     if (!firstToArm(sub.lobby)) out.push({ text: 'No match is left to arm. Add a match to this lobby in Teams.', card: 'teams' });
     const host = (choices.host ?? s.pcob.host ?? '').trim();
-    if (choices.allow && s.pcob.state === 'off' && !host) out.push({ text: 'Enter the observer PC address in Connect to read game data.', card: 'connect' });
+    if (s.pcob.state === 'off' && !host) out.push({ text: 'Enter the observer PC address in Connect.', card: 'connect' });
   }
   return out;
 }
