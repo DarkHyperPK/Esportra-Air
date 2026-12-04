@@ -74,9 +74,8 @@ export function TopBar({ s, page, open, search, help, run, back, show, goLive }:
       {back && <button type="button" className="btn quiet small topbar-back" disabled={!back.can} onClick={back.go} aria-label={back.can ? `Back to ${back.to}` : 'Back'} title={back.can ? `Back to ${back.to} (Alt ←)` : 'Nothing to go back to'}>←<span className="topbar-back-text"> Back</span></button>}
       {page && (
         <nav className="crumbs" aria-label="You are here">
-          <span className="sep">/</span>
-          <span>{PAGE_NAME[railOf(page)]}</span>
-          {show && <><span className="sep">/</span><b title={show}>{show}</b></>}
+          <span className="crumb-seg"><span className="sep">/</span><span className="crumb-page">{PAGE_NAME[railOf(page)]}</span></span>
+          {show && <span className="crumb-seg crumb-show"><span className="sep">/</span><b title={show}>{show}</b></span>}
         </nav>
       )}
       {!page && <span className="spacer" />}

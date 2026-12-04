@@ -20,7 +20,7 @@
   const eventMark = (s, size) => assetOk(s.event.logo)
     ? `<img class="bd-mark" src="${esc(s.event.logo)}" alt="" style="width:${size}px;height:${size}px">`
     : `<span class="bd-mark acc" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .34)}px">${esc(initials(s.event.name))}</span>`;
-  const mapTile = (name, cls, inner) => `<div class="bd-map ${cls || ''}" style="${splash(name) ? `--img:url('${esc(splash(name))}')` : ''}"><span class="mn">${esc(name)}</span>${inner || ''}</div>`;
+  const mapTile = (name, cls, inner) => `<div class="bd-map ${cls || ''}" style="${splash(name) ? `--img:url('${esc(splash(name))}')` : ''}"><span class="mn">${esc(HUD.mapName(name))}</span>${inner || ''}</div>`;
 
   /** A panel that rebuilds only when its data changes, so entrances do not replay on every tick. */
   function band(root, cls, render, keyOf) {
@@ -77,7 +77,7 @@
       was = now;
       return `<div class="bd-head"><span class="bd-row">${mark(T[0], 44)}<span class="bd-team">${esc(T[0].name)}</span>${side(0)}</span><span class="bd-title acc">AGENT SELECT · MAP ${esc(s.map.number || 1)}<span class="bd-cap small"> ${locked} OF ${now.flat().length} LOCKED</span></span><span class="bd-row">${side(1)}<span class="bd-team">${esc(T[1].name)}</span>${mark(T[1], 44)}</span></div>
         <div class="bd-lgrid">${cards(0)}
-          <div class="bd-lmid">${mapTile(s.map.name, 'mid')}<div class="bd-lser"><span class="bd-cap">SERIES</span><b>${T[0].series || 0} – ${T[1].series || 0}</b><span class="bd-cap small">${esc(played.map(x => `${x.map} ${x.score[0]}–${x.score[1]}`).join(' · '))}</span></div></div>
+          <div class="bd-lmid">${mapTile(s.map.name, 'mid')}<div class="bd-lser"><span class="bd-cap">SERIES</span><b>${T[0].series || 0} – ${T[1].series || 0}</b><span class="bd-cap small">${esc(played.map(x => `${HUD.mapName(x.map)} ${x.score[0]}–${x.score[1]}`).join(' · '))}</span></div></div>
           ${cards(1)}</div>`;
     }, s => [s.players.map(t => t.map(p => [p.name, p.agent, p.locked])), s.teams.map(t => [t.name, t.tag, t.color, t.logo, t.side, t.series]), [s.map.name, s.map.number], s.series.map(x => [x.map, x.winner, x.score]), s.event.bestOf]);
     return { update: b.update, play() { was = null; b.play(); } };

@@ -1,7 +1,7 @@
 // The Show screen's status chips, the Go live sheet and the menu mapping (3 Dec redesign): all pure.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockersOf, cardsOf, ctaOf, firstToArm, isOnAir, readyCount, sheetOf, showCards, subjectOf } from '../src/shared/show-status.ts';
+import { blockersOf, cardsOf, ctaOf, firstToArm, isOnAir, readyCount, sheetOf, showCards, subjectOf, panelOffered } from '../src/shared/show-status.ts';
 import { PAGE_ORDER, railOf } from '../src/shared/menu.ts';
 import { PICKABLE_GAMES, gameOf } from '../src/shared/games.ts';
 
@@ -164,4 +164,13 @@ test('cards and blockers agree: Needs you exactly when a blocker points at the c
     for (const id of ['teams', 'connect'] as const) assert.equal(cards.find((x) => x.id === id)!.tone === 'needs', b.some((x) => x.card === id), id);
     assert.equal(readyCount(cards).ready === 3, b.length === 0);
   }
+});
+
+test('panelOffered: Rehearse belongs to Valorant shows, the run sheet to lobby shows, the cards to both', async () => {
+  const { panelOffered } = await import('../src/shared/show-status.ts');
+  assert.equal(panelOffered('rehearse', false), true);
+  assert.equal(panelOffered('rehearse', true), false);
+  assert.equal(panelOffered('run', false), false);
+  assert.equal(panelOffered('run', true), true);
+  for (const card of ['teams', 'setup', 'connect', 'golive']) for (const lobby of [false, true]) assert.equal(panelOffered(card, lobby), true);
 });

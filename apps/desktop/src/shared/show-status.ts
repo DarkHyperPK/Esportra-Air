@@ -221,3 +221,10 @@ export function showCards(events: EventInfo[], matches: Match[], lobbies: Lobby[
     return { eventId: e.id, name: e.name, game: m.game, gameName: gameOf(m.game)?.name ?? m.game, line: `${m.teams[0].name} vs ${m.teams[1].name}`, detail: `Best of ${m.bestOf}${ms.length > 1 ? ` · ${ms.length} matches` : ''}`, status: m.finishedAt ? 'idle' as const : matchTeamsReady(m) ? 'ready' as const : 'needs' as const };
   });
 }
+
+/** Which panels a show offers (4 Dec): the four cards, plus what More lists for its game. A panel left open from another show that is not offered here must close. */
+const MORE_VALORANT = ['rundown', 'matchdata', 'talent', 'branding', 'devices', 'rehearse', 'obs', 'files'];
+const MORE_LOBBY = ['rundown', 'setup', 'run', 'results', 'insights', 'stage', 'obs', 'talent', 'branding', 'files'];
+export function panelOffered(panel: string, lobbyGame: boolean): boolean {
+  return ['teams', 'setup', 'connect', 'golive'].includes(panel) || (lobbyGame ? MORE_LOBBY : MORE_VALORANT).includes(panel);
+}

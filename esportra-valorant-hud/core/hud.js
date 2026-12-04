@@ -142,6 +142,8 @@
   const agent = HUD.agent = n => n && CAT.agents[String(n).toUpperCase()];
   const weapon = HUD.weapon = n => n && CAT.weapons[String(n).toUpperCase()];
   const mapA = HUD.mapA = n => n && CAT.maps[String(n).toUpperCase()];
+  // A series map that has no name yet (a map not chosen) reads TBD, never the word undefined (4 Dec).
+  const mapName = HUD.mapName = n => (n == null || n === '' || n === 'undefined') ? 'TBD' : String(n);
   const armorIcon = a => a >= 50 ? CAT.gear['HEAVY ARMOR'] : a > 0 ? CAT.gear['LIGHT ARMOR'] : '';
   const ink = HUD.ink = hex => { const h = (hex || '#ffffff').replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
     const [r, g, b] = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
@@ -848,7 +850,7 @@
         });
         const Mm = mapA(s.map.name), played = s.series.filter(x => x.winner === 0 || x.winner === 1);
         const dia = t => Array.from({ length: Math.ceil((s.event.bestOf || 1) / 2) }, (_, i) => `<i class="${i < (s.teams[t].series || 0) ? 'w' : ''}" style="--c:${escH(s.teams[t].color)}"></i>`).join('');
-        morph(cols[1], `<div class="art">${Mm ? `<img src="${escH(Mm.tall)}" alt="">` : ''}<b>${escH(s.map.name)}</b></div><div class="info"><div class="score">${s.teams[0].series || 0} – ${s.teams[1].series || 0}<small class="mono">SERIES   ·   MAP ${escH(s.map.number || 1)}</small></div><div class="dia"><span>${dia(0)}</span><span>${dia(1)}</span></div><div class="played mono">${played.map(x => `${escH(x.map)} ${x.score[0]}–${x.score[1]}`).join('<br>')}</div></div>`);
+        morph(cols[1], `<div class="art">${Mm ? `<img src="${escH(Mm.tall)}" alt="">` : ''}<b>${escH(s.map.name ? s.map.name : 'TBD')}</b></div><div class="info"><div class="score">${s.teams[0].series || 0} – ${s.teams[1].series || 0}<small class="mono">SERIES   ·   MAP ${escH(s.map.number || 1)}</small></div><div class="dia"><span>${dia(0)}</span><span>${dia(1)}</span></div><div class="played mono">${played.map(x => `${escH(mapName(x.map))} ${x.score[0]}–${x.score[1]}`).join('<br>')}</div></div>`);
         fallbackOnError(row);
         const locked = now.flat().filter(x => x === 'locked').length;
         txt(cnt, `${locked} OF ${now.flat().length} LOCKED`);
@@ -863,7 +865,7 @@
       box.innerHTML = [0, 1].map(i => { const T = s.teams[i]; return `<div class="side ${i ? 'r' : 'l'}" style="--c:${T.color}"><div class="wash" style="background:radial-gradient(ellipse at ${i ? 70 : 30}% 45%,${T.color},transparent 60%)"></div><div class="tn disp hl">${T.name}</div><div class="ts mono">${T.series} ${T.series === 1 ? 'MAP' : 'MAPS'} WON</div></div>`; }).join('') +
         `<div class="vs">vs</div><div class="ev mono">${s.event.name}</div><div class="st disp hl">${s.event.stage}${EMPTY_PREVIEW ? '' : ' / BEST OF '+s.event.bestOf}</div><div class="mp">` +
         s.series.map((x, k) => { const Mm = mapA(x.map); const w = x.winner != null ? s.teams[x.winner].tag + ' ' + x.score.join('–') : (k === s.map.number - 1 ? 'LIVE' : 'UPCOMING');
-          return `<div>${Mm ? `<img src="${Mm.list}">` : ''}<span>${x.map}</span><em>MAP ${k + 1}   /   ${w}</em></div>`; }).join('') + '</div>';
+          return `<div>${Mm ? `<img src="${Mm.list}">` : ''}<span>${escH(mapName(x.map))}</span><em>MAP ${k + 1}   /   ${w}</em></div>`; }).join('') + '</div>';
       box.querySelectorAll('.side').forEach((sd, i) => { const l = logo(s.teams[i], 260, sd); l.style.position = 'absolute'; l.style.left = '350px'; l.style.top = '300px'; });
     } };
   };
@@ -890,7 +892,7 @@
       txt(hr, `${s.teams[0].tag} ${s.teams[0].series} – ${s.teams[1].series} ${s.teams[1].tag}   /   BO${s.event.bestOf}`);
       box.innerHTML = s.series.map((x, k) => { const Mm = mapA(x.map), done = x.winner != null, live = !done && k === s.map.number - 1;
         const pk = x.pick >= 0 ? `${s.teams[x.pick].tag} PICK` : 'DECIDER'; const sc_ = live ? [s.teams[0].score, s.teams[1].score] : x.score;
-        return `<div class="cd ${done ? 'done' : ''}" style="--c:${done ? s.teams[x.winner].color : 'transparent'};animation:tIn .6s ${.1 * k}s var(--ease) both;opacity:0;transform:translateY(40px)">${Mm ? `<img src="${Mm.splash}">` : ''}<div class="sh"></div><div class="no mono">MAP ${k + 1}</div>${live ? '<div class="live mono">● LIVE</div>' : ''}<div class="mn">${x.map}</div><div class="pk mono">${pk}</div>` +
+        return `<div class="cd ${done ? 'done' : ''}" style="--c:${done ? s.teams[x.winner].color : 'transparent'};animation:tIn .6s ${.1 * k}s var(--ease) both;opacity:0;transform:translateY(40px)">${Mm ? `<img src="${Mm.splash}">` : ''}<div class="sh"></div><div class="no mono">MAP ${k + 1}</div>${live ? '<div class="live mono">● LIVE</div>' : ''}<div class="mn">${escH(mapName(x.map))}</div><div class="pk mono">${pk}</div>` +
           `<div class="res">${[0, 1].map(i => { const lose = done && x.winner !== i; return `<div class="t ${lose ? 'lose' : ''}" style="order:${i ? 3 : 0}">${s.teams[i].tag}</div>`; }).join('')}<div class="s" style="order:1">${sc_ ? `<span class="${done && x.winner !== 0 ? 'lose' : ''}">${sc_[0]}</span><span style="color:#55555b"> – </span><span class="${done && x.winner !== 1 ? 'lose' : ''}">${sc_[1]}</span>` : '—'}</div></div><div class="bar"></div></div>`; }).join('');
     } };
   };
@@ -1205,7 +1207,7 @@
       let score = '';
       if (isPast && x.score) score = `<span class="sc">${x.score[0]}-${x.score[1]}</span>`;
       else if (isLive) score = `<span class="sc">${s.teams[0].score}-${s.teams[1].score}</span>`;
-      return `<div class="tile ${stateClass}">${isPast ? winLogo : pickLogo}${badge}<span class="mn">${x.map}</span>${score}</div>`;
+      return `<div class="tile ${stateClass}">${isPast ? winLogo : pickLogo}${badge}<span class="mn">${escH(mapName(x.map))}</span>${score}</div>`;
     }
     return { update(s) {
       if (s.series.length <= 1) { toggle(m, false); return; }

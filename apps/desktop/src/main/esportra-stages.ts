@@ -87,6 +87,17 @@ export class EsportraStages {
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
   private readonly polled = new Map<string, number>();
+  /**
+   * Using a stage and re-reading it never overlap (4 Dec). Both look for a group's lobby, then await (teams, logos, the
+   * lobby itself) before making it, so two runs at once, a second "Use this stage" or the 60 s loop landing mid-creation,
+   * each saw no lobby and each made one: Group B twice. Runs now wait for each other, and the later one finds the lobby.
+   */
+  private chain: Promise<unknown> = Promise.resolve();
+  private serial<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(work, work);
+    this.chain = run.catch(() => undefined);
+    return run;
+  }
 
   constructor(ctx: StagesContext) { this.ctx = ctx; }
   private get data() { return this.ctx.store.data; }
@@ -136,7 +147,9 @@ export class EsportraStages {
   // ── using it ──
 
   /** "Use this stage": makes the lobbies for the groups (or brings the ones made earlier up to date) and follows the stage. */
-  async use(stageId: string, eventId?: string | null) {
+  use(stageId: string, eventId?: string | null) { return this.serial(() => this.useNow(stageId, eventId)); }
+
+  private async useNow(stageId: string, eventId?: string | null) {
     const game = this.ctx.game();
     if (!game || gameOf(game)?.shape !== 'lobby') throw new Error('Switch to PUBG MOBILE (or Free Fire) from the top bar first. A stage is for a battle royale game.');
     const read = readStage(await this.account().brStage(stageId));
@@ -213,7 +226,9 @@ export class EsportraStages {
     try { for (const f of due) await this.readAgain(f, false); } finally { this.busy = false; }
   }
 
-  private async readAgain(f: StageFollow, manual: boolean) {
+  private readAgain(f: StageFollow, manual: boolean) { return this.serial(() => this.readAgainNow(f, manual)); }
+
+  private async readAgainNow(f: StageFollow, manual: boolean) {
     this.polled.set(f.stageId, this.ctx.now());
     let read: StageRead;
     try {

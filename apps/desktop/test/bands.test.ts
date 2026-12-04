@@ -320,3 +320,31 @@ test('on air, the bracket page draws the event bracket when no broadcast bracket
     await browser.close();
   }
 });
+
+// 4 Dec: a series map that has no name yet (after the series, or before a map is chosen) reads TBD; the word
+// undefined is never drawn by any page that lists the series.
+test('a series map without a name never draws undefined', { skip: !chromium && 'needs Playwright' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e: Error) => errors.push(e.message));
+    for (const name of ['match-intro', 'match-intro-band', 'series', 'series-band', 'agent-select-band', 'ingame']) {
+      await page.goto(`file://${OVERLAYS}/${name}.html?preview=1`);
+      await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
+      await page.evaluate(() => {
+        const H = (window as any).HUD;
+        H.state.series = [{ map: 'HAVEN', pick: 1, score: [9, 13], winner: 1 }, { pick: 0, score: [13, 10], winner: 0 }, { pick: -1, score: null, winner: null }];
+        H.state.map.number = 3; H.state.show.seriesMaps = true;
+        H.subs.forEach((f: any) => f(H.state));
+      });
+      await page.waitForTimeout(700);
+      const text = await page.evaluate(() => document.body.innerText);
+      assert.ok(!/undefined/i.test(text), `${name}: no "undefined" on the page`);
+      if (name === 'match-intro' || name === 'series') assert.ok(/TBD/.test(text), `${name}: the nameless map reads TBD`);
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

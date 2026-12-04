@@ -107,6 +107,7 @@ export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot
         )}
         {sub && !onAir && (
           <>
+            <div className="sheet-body">
             {sheet.blockerItems.length > 0 && (
               <div className="notice warn t-sm sheet-blockers" role="status">
                 <b>Before you can start</b>
@@ -135,8 +136,11 @@ export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot
                 </div>
               )}
             </div>
-            <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
-            <p className="faint t-xs center">Air never streams or switches scenes.</p>
+            </div>
+            <footer className="sheet-foot">
+              <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
+              <p className="faint t-xs center">Air never streams or switches scenes.</p>
+            </footer>
           </>
         )}
       </div>

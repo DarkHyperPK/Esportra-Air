@@ -58,7 +58,7 @@ export function StartDay({ s, run, lobby, dayId, close }: { s: Snapshot; run: Ru
             </>
           )}
         </div>
-        <footer><span className="muted t-sm">{d?.problems.length ? 'Fix what is listed first.' : 'Starting arms the first match. Game data stays off until you tick consent on Live.'}</span>
+        <footer><span className="muted t-sm">{d?.problems.length ? 'Fix what is listed first.' : 'Starting arms the first match. Game data stays off until you switch Allow on in the Go live sheet.'}</span>
           <span className="row-gap"><button className="btn" onClick={close}>Not yet</button>
             <button className="btn primary" disabled={!d || d.problems.length > 0} onClick={() => void run(async () => { await air.lobbyDayStart(lobby.id, dayId, true); close(); })}>{d?.started ? 'Arm the first match' : `Start ${d?.day.title.toLowerCase() ?? 'day'}`}</button></span></footer>
       </div>

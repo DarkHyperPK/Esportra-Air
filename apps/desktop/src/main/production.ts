@@ -1253,7 +1253,7 @@ export class Production extends EventEmitter {
   /** Record PCOB: only while Air reads the observer PC (the producer's consent is given when connecting). */
   pcobRecord(on: unknown) {
     if (on !== true) { this.pcobRecorder.stop(); return; }
-    if (this.brLive.status.state === 'off') throw new Error('Connect to the observer PC first (and tick the consent box). Nothing is recorded without it.');
+    if (this.brLive.status.state === 'off') throw new Error('Connect to the observer PC first (and switch Allow on in the Go live sheet). Nothing is recorded without it.');
     this.pcobRecorder.start();
   }
   // ── PUBG MOBILE preparation (28 Nov) ──

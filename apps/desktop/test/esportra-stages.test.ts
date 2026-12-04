@@ -90,6 +90,21 @@ test('mapping: one lobby per group, teams and players with roles and logos, matc
   } finally { await t.close(); }
 });
 
+test('using a stage twice at once, or again while the 60 s loop reads it, makes one lobby per group (4 Dec)', async () => {
+  const t = await setup();
+  try {
+    await Promise.all([t.stages.use(t.id, null), t.stages.use(t.id, null), t.stages.use(t.id, null)]);
+    assert.deepEqual(t.lobbies.list().map((l) => l.title).sort(), ['Group A', 'Group B'], 'one lobby per group');
+    assert.equal(t.store.data.events.filter((e) => e.tournamentId === t.backend.brStage.stage.tournamentId).length, 1, 'and one event');
+    // The loop's read and a Refresh landing while a use is still making the lobbies.
+    t.advance(61_000);
+    await Promise.all([t.stages.use(t.id, null), t.stages.refresh(t.id), t.stages.tick(), t.stages.refresh(t.id)]);
+    assert.equal(t.lobbies.list().length, 2, 'still two lobbies');
+    assert.equal(t.lobbies.list().filter((l) => l.source?.esportra.groupId === t.backend.brStage.groups[0]!.id).length, 1);
+    assert.equal(t.store.data.teams!.length, 32, 'and no team twice');
+  } finally { await t.close(); }
+});
+
 test('an event linked to another tournament is refused', async () => {
   const t = await setup();
   try {

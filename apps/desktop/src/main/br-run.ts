@@ -207,7 +207,7 @@ export class BrRun {
     if (!g0.feed) throw new Error(`Match ${g0.n} has no game data saved to update. Its numbers were typed.`);
     let reading: Awaited<ReturnType<FeedControl['readNow']>>;
     try { reading = await this.ctx.feed.readNow(); } catch { throw new Error('No answer from the observer PC. Check that it is on and API Enable is set, then try again.'); }
-    if (!reading) throw new Error('Game data is not connected. Connect to the observer PC (with the consent tick) and try again.');
+    if (!reading) throw new Error('Game data is not connected. Connect to the observer PC (with Allow on in the Go live sheet) and try again.');
     const r = refillAfterMatch(g0.feed, reading.players, reading.gameId, this.now);
     if ('problem' in r) throw new Error(r.problem);
     // The reading took a moment: the match must still be provisional and its feed the one that was refilled.

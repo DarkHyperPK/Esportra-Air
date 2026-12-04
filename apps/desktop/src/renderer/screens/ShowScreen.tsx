@@ -7,7 +7,7 @@ import type { Lobby, Snapshot } from '../../shared/api.ts';
 import type { EsportraMatch } from '../../shared/esportra.ts';
 import type { EventInfo } from '../../shared/model.ts';
 import { gameOf } from '../../shared/games.ts';
-import { cardsOf, isOnAir, subjectOf, type Card, type CardId, type Subject } from '../../shared/show-status.ts';
+import { cardsOf, isOnAir, panelOffered, subjectOf, type Card, type CardId, type Subject } from '../../shared/show-status.ts';
 import { air } from '../bridge.ts';
 import type { PageProps, Run } from '../App.tsx';
 import { EventBranding, EventLogo, EventTalent } from './EventScreen.tsx';
@@ -130,6 +130,14 @@ export function ShowScreen({ s, run, go, askCapture, openFix, openSignIn, event,
     setOpening(true);
     void run(() => air.openShow(event.id)).finally(() => setOpening(false));
   }, [event.id, here]);
+
+  // A panel left open in another show closes when the producer lands in this one, and a panel this game's More does
+  // not offer (Rehearse in a PUBG MOBILE show) never stays open (4 Dec).
+  const shownEvent = useRef(event.id);
+  useEffect(() => {
+    if (shownEvent.current !== event.id) { shownEvent.current = event.id; setPanel(null); }
+  }, [event.id]);
+  useEffect(() => { if (panel && !panelOffered(panel, lobbyGame)) setPanel(null); }, [panel, lobbyGame]);
 
   // Old links and the palette: OBS, devices, rehearse, talent, the rundown open in place.
   useEffect(() => { if (command) setPanel(command.panel === 'setup' && lobbyGame ? 'setup' : command.panel); }, [command?.n]);

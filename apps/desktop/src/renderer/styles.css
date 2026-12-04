@@ -455,7 +455,13 @@ input.color { padding: 4px; height: 38px; cursor: pointer; }
 @media (max-width: 1200px) { .rehearse, .rehearse.compact { grid-template-columns: 1fr; } .beats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ── 9 · Smaller screens (laptops down to 1280 × 800) ── */
-.crumbs { flex: 1 1 auto; overflow: hidden; }
+.crumbs { flex: 1 1 auto; overflow: hidden; container-type: inline-size; }
+/* Whole segments only (4 Dec): the show name goes first, then the whole crumb; never a fragment such as "/ :" or "/ L". */
+.crumbs .crumb-seg { display: flex; align-items: center; gap: 6px; flex: none; }
+.crumbs .crumb-show { flex: 0 1 auto; min-width: 0; }
+.crumbs .crumb-show b { min-width: 0; max-width: 28ch; }
+@container (max-width: 190px) { .crumbs .crumb-show { display: none; } }
+@container (max-width: 80px) { .crumbs .crumb-seg { display: none; } }
 .crumbs .event { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1500px) {
   /* Healthy connections show their name; anything that needs attention also says what is wrong. */
@@ -1889,3 +1895,11 @@ button.rd-thumb { cursor: pointer; }
 .sheet-blockers ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 .sheet-blockers .link { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
 .sheet-blockers .link:hover, .sheet-blockers .link:focus-visible { color: #fff; }
+
+/* Go live sheet (4 Dec): the rows scroll, the header and Start show stay in view at any window height, and Start show keeps its height. */
+.dialog.golive.sheet { overflow: hidden; }
+.dialog.golive.sheet > * { flex: none; }
+.dialog.golive.sheet > .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-4); margin: 0 -8px; padding: 0 8px; }
+.dialog.golive.sheet > .sheet-body > * { flex: none; }
+.dialog.golive.sheet > .sheet-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.dialog.golive.sheet .sheet-start { flex: none; min-height: 46px; }
