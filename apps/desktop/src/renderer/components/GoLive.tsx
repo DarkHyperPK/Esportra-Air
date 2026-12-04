@@ -1,107 +1,144 @@
-// Go live (approved mock): one press that prepares everything, with consent and warnings in view.
-// It sends the match's Rundown to OBS, starts game data (only with the consent tick), and arms autopilot if
-// chosen. It never starts the stream: the producer does that in OBS.
-import { useState } from 'react';
+// Go live (3 Dec redesign, mocks 06, 06b, 06c): one sheet for both games, opened from the top bar's Go live button or the
+// Show screen's fourth card. Game data (only with the consent switch: nothing is ever started by itself), the scenes in
+// OBS (optional), the first match armed, autopilot; then Start show. Once the show is on air the same sheet says so and
+// opens Live. It never streams, records or switches a scene.
+import { useEffect, useState } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
-import { SCENE_KEYS, SCENES, shortName } from '../../shared/scenes.ts';
+import { firstToArm, isOnAir, sheetOf, subjectOf } from '../../shared/show-status.ts';
 import { air } from '../bridge.ts';
+import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
 import { Switch } from './Editors.tsx';
+import { ObsSetup } from './ObsSetup.tsx';
 
-type StepState = 'waiting' | 'working' | 'done' | 'skipped' | 'failed';
-type Steps = { obs: StepState; data: StepState; autopilot: StepState };
-const STREAMING = /Stop streaming and recording/;
+const KEY = 'air.onair.since';
 
-export function GoLiveDialog({ s, close, done, connectObs }: { s: Snapshot; close: () => void; done: () => void; connectObs: () => void }) {
+const read = (): number | null => { try { const v = Number(localStorage.getItem(KEY)); return v > 0 ? v : null; } catch { return null; } };
+const write = (v: number | null) => { try { if (v) localStorage.setItem(KEY, String(v)); else localStorage.removeItem(KEY); } catch { /* the clock is a convenience */ } };
+
+/** Time since Start show was pressed on this PC ("00:42:10"), or '' when it is not known. */
+export function useOnAirClock(s: Snapshot): { since: number | null; text: string } {
+  const on = isOnAir(s);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [on]);
+  const since = on ? read() : null;
+  if (!on && read()) write(null);
+  if (!since) return { since: null, text: '' };
+  const sec = Math.max(0, Math.floor((now - since) / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  return { since, text: `${two(Math.floor(sec / 3600))}:${two(Math.floor(sec / 60) % 60)}:${two(sec % 60)}` };
+}
+
+function Tick({ done }: { done: boolean }) {
+  return <span className={`sheet-tick ${done ? 'done' : ''}`} aria-label={done ? 'Done' : 'Not yet'}>{done ? '✓' : ''}</span>;
+}
+
+export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot; run: Run; close: () => void; openLive: () => void; openCard: (card: 'teams' | 'connect') => void }) {
   const ref = useEscape(close);
-  const [consent, setConsent] = useState(false);
-  const usesAutopilot = s.control !== 'companion';
-  // Off until the producer ticks it: nothing goes up by itself unless they choose so.
-  const [autopilot, setAutopilot] = useState(false);
-  // Adding Air's scenes to OBS is optional (17 Nov): crews with their own scenes paste the Rundown's browser sources.
-  const [toObs, setToObs] = useState(s.obs.state === 'connected');
-  const [steps, setSteps] = useState<Steps>({ obs: 'waiting', data: 'waiting', autopilot: 'waiting' });
-  const [notes, setNotes] = useState<Partial<Record<keyof Steps, string>>>({});
+  const sub = subjectOf(s);
+  const onAir = isOnAir(s);
+  // Nothing is on until the producer says so: consent starts off, and so does autopilot for a match.
+  const [allow, setAllow] = useState(false);
+  const [autopilot, setAutopilot] = useState(sub?.lobby ? sub.lobby.show?.autopilot ?? true : false);
+  const [host, setHost] = useState(s.pcob.host);
   const [busy, setBusy] = useState(false);
-  const [finished, setFinished] = useState(false);
-  const set = (k: keyof Steps, v: StepState, note?: string) => {
-    setSteps((x) => ({ ...x, [k]: v }));
-    if (note !== undefined) setNotes((n) => ({ ...n, [k]: note }));
-  };
-  const graphics = s.setup.screens.filter((x) => x.enabled && !x.hosted).length;
-  const scenes = SCENE_KEYS.map((k) => shortName(SCENES[k].name)).join(', ');
-  const warnings = s.checks.filter((c) => (c.health === 'warn' || c.health === 'bad') && !['obs', 'scenes', 'feed', 'esportra', 'sources'].includes(c.id));
-  const obsReady = s.obs.state === 'connected';
+  const [sure, setSure] = useState(false);
+  const clock = useOnAirClock(s);
+  const sheet = sheetOf(s, { allow, autopilot, host });
+  const game = s.game?.name ?? '';
 
-  const go = async () => {
+  const start = async () => {
+    if (!sub) return;
     setBusy(true);
-    // 1. The Rundown to OBS. While OBS streams, Air cannot rebuild (a reload would show on air); if the
-    //    scenes are already there, the show goes on with them.
-    if (!toObs) set('obs', 'skipped', 'Skipped: your own OBS scenes use the browser sources from the Rundown.');
-    else set('obs', 'working');
-    if (toObs) try {
-      await air.installGraphics();
-      set('obs', 'done', `In OBS as ESPORTRA · ${scenes}.`);
-    } catch (e) {
-      const message = (e as Error).message;
-      if (STREAMING.test(message) && s.obs.installed) set('obs', 'done', 'Already in OBS. Changes to the Rundown go in once you stop streaming.');
-      else { set('obs', 'failed', message); setBusy(false); return; }
-    }
-    // 2. Game data, only with the producer's consent.
-    if (!consent) set('data', 'skipped', 'Off. Start it from Capture when you are ready.');
-    else if (s.feed.state === 'live' || s.feed.state === 'waiting') set('data', 'done', 'Already running.');
-    else {
-      set('data', 'working');
-      try {
-        await air.startCapture({ consent: true });
-        set('data', 'done', 'Waiting for the game. Graphics update as soon as it sends data.');
-      } catch (e) { set('data', 'failed', (e as Error).message); setBusy(false); return; }
-    }
-    // 3. Autopilot (not with Stream Deck / Companion only).
-    if (!usesAutopilot) { setBusy(false); setFinished(true); return; }
-    set('autopilot', 'working');
-    try {
-      if (autopilot) { await air.autopilotStart(); set('autopilot', 'done', 'Armed. It holds each step so you can stop it.'); }
-      else { await air.autopilotStop(); set('autopilot', 'skipped', 'Off: you take every graphic yourself.'); }
-    } catch (e) { set('autopilot', 'failed', (e as Error).message); }
+    const ok = await run(async () => {
+      // The scenes in OBS are set up in the OBS row above (Start show never builds or changes them).
+      if (sub.lobby) {
+        // 1. Game data, only with the switch on (the observer PC's address stays on this network).
+        if (allow && s.pcob.state === 'off') await air.pcobConnect(host, true);
+        await air.lobbyShow(sub.lobby.id, { autopilot });
+        // 2. The first match: arming selects the lobby, and the feed writes into the armed match only.
+        const first = firstToArm(sub.lobby);
+        if (first && !first.armed) await air.lobbyArm(sub.lobby.id, first.game.id!);
+        else await air.lobbySelect(sub.lobby.id);
+      } else {
+        if (allow && s.feed.state === 'off') await air.startCapture({ consent: true });
+        if (s.control !== 'companion') await (autopilot ? air.autopilotStart() : air.autopilotStop());
+      }
+      write(Date.now());
+      return air.snapshot() as Promise<Snapshot>;
+    });
     setBusy(false);
-    setFinished(true);
+    if (ok) setSure(false);
+  };
+  const stop = async () => {
+    await run(async () => {
+      write(null);
+      if (sub?.lobby) return air.pcobDisconnect();
+      await air.autopilotStop();
+      return air.stopCapture();
+    });
+    setSure(false);
   };
 
-  const tick = (st: StepState, n: number) => <span className={`tick ${st}`} aria-label={st}>{st === 'done' ? '✓' : st === 'failed' ? '!' : st === 'skipped' ? '–' : n}</span>;
+  const row = (id: string) => sheet.rows.find((r) => r.id === id);
   return (
     <div className="scrim center" onClick={(e) => e.target === e.currentTarget && !busy && close()}>
-      <div className="dialog golive" role="dialog" aria-modal="true" aria-label="Go live" ref={ref}>
-        <div className="between"><h2 className="title-lg" style={{ margin: 0 }}>Go live</h2><span className="muted t-sm">{s.match?.title}</span></div>
-        <ol className="steplist">
-          <li>{tick(steps.obs, 1)}<span><b>Add Air’s scenes to OBS</b> <span className="faint t-xs">optional</span><br />
-            {steps.obs === 'waiting'
-              ? <span className="row-gap t-sm muted"><Switch on={toObs} label="Add Air’s scenes to OBS" disabled={!obsReady} onChange={setToObs} />{toObs ? `ESPORTRA · ${scenes}, ${graphics} graphics. Your own scenes are not touched.` : obsReady ? 'Off: use the browser sources from the Rundown in your own scenes.' : 'OBS is not connected. Use the Rundown’s browser sources, or connect OBS.'}</span>
-              : <span className="muted t-sm">{notes.obs}</span>}
-            {!obsReady && steps.obs === 'waiting' && <><br /><button className="btn quiet small" style={{ marginTop: 6 }} onClick={connectObs}>Connect OBS</button></>}</span></li>
-          <li>{tick(steps.data, 2)}<span><b>Start game data</b><br />
-            {steps.data === 'waiting'
-              ? <label className="consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> I allow Air to read the match on this PC{s.setup.profile === 'player-pcs' ? ' and the player PCs' : ''}. It stays on our network.</label>
-              : <span className="muted t-sm">{notes.data}</span>}</span></li>
-          {usesAutopilot && <li>{tick(steps.autopilot, 3)}<span><b>Arm autopilot</b><br />
-            {steps.autopilot === 'waiting'
-              ? <span className="row-gap t-sm muted"><Switch on={autopilot} label="Autopilot" disabled={!!s.autopilotBlock} onChange={setAutopilot} />{s.autopilotBlock ?? (autopilot ? 'On: graphics go up by themselves, each after a hold.' : 'Off: you take every graphic yourself.')}</span>
-              : <span className="muted t-sm">{notes.autopilot}</span>}</span></li>}
-        </ol>
-        {warnings.length > 0 && !finished && (
-          <div className="stack" style={{ gap: 6 }}>
-            {warnings.map((w) => <div key={w.id} className="alert"><i className="dot warn" /><span><b>{w.title}.</b> {w.detail}</span></div>)}
-            <span className="faint t-xs">Warnings never stop you.</span>
+      <div className="dialog golive sheet" role="dialog" aria-modal="true" aria-label="Go live" ref={ref}>
+        <header className="sheet-head">
+          <h2 className="title-lg">Go live</h2>
+          {game && <span className={`game-chip ${s.game?.id ?? ''}`}>{game}</span>}
+          <span className="grow" />
+          <button className="btn quiet small" onClick={close} aria-label="Close">✕</button>
+        </header>
+        {!sub && <p className="muted">Open a show first, then press Go live.</p>}
+        {sub && onAir && (
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="sheet-air" role="status"><i className="dot bad" /> <b>On air</b>{clock.since && <span className="mono"> since {new Date(clock.since).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · {clock.text}</span>}</div>
+            <p className="muted t-sm">{sub.lobby ? `Game data ${s.pcob.state === 'live' ? 'reading' : 'connected'}` : `Game data ${s.feed.state === 'live' ? 'reading' : 'waiting for the game'}`}{s.obs.installed ? ' · OBS scenes ready' : ''}{sub.lobby && firstToArm(sub.lobby)?.armed ? ` · Match ${firstToArm(sub.lobby)!.game.n} armed` : ''}</p>
+            <div className="row-gap">
+              <button className="btn primary" onClick={openLive}>Open Live</button>
+              <span className="grow" />
+              {sure
+                ? <span className="row-gap confirm"><span className="t-sm">Stop game data?</span><button className="btn small danger-solid" onClick={() => void stop()}>Stop show</button><button className="btn quiet small" onClick={() => setSure(false)}>Keep going</button></span>
+                : <button className="btn danger" onClick={() => setSure(true)}>Stop show</button>}
+            </div>
+            <p className="faint t-xs center">Air never streams or switches scenes. Your stream stays in OBS.</p>
           </div>
         )}
-        <div className="between">
-          <span className="muted t-sm">{finished ? 'Now start your stream in OBS.' : 'When this is done, start your stream in OBS.'}</span>
-          <span className="row-gap">
-            {finished
-              ? <button className="btn primary big" onClick={done}>Open Live</button>
-              : <><button className="btn quiet" disabled={busy} onClick={close}>Cancel</button><button className="btn live big" disabled={busy} onClick={() => void go()}>{busy ? 'Going live…' : 'Go live'}</button></>}
-          </span>
-        </div>
+        {sub && !onAir && (
+          <>
+            {sheet.blockerItems.length > 0 && (
+              <div className="notice warn t-sm sheet-blockers" role="status">
+                <b>Before you can start</b>
+                <ul>{sheet.blockerItems.map((b) => <li key={b.text}><button type="button" className="link" onClick={() => openCard(b.card)}>{b.text}</button></li>)}</ul>
+              </div>
+            )}
+            <div className="sheet-rows">
+              <div className="sheet-row">
+                <Tick done={row('data')?.done ?? false} />
+                <span className="sheet-main"><b>Game data</b><span className="muted t-sm">{row('data')?.detail}</span>
+                  {sub.lobby && s.pcob.state === 'off' && <input className="cell mono" aria-label="Observer PC address" value={host} onChange={(e) => setHost(e.target.value)} spellCheck={false} placeholder="192.168.1.20:10086" />}
+                </span>
+                <span className="sheet-ctl"><span className="t-sm muted">Allow</span><Switch on={allow} label="Allow game data" onChange={setAllow} /></span>
+              </div>
+              <ObsSetup s={s} run={run} />
+              <div className="sheet-row">
+                <Tick done={row('first')?.done ?? false} />
+                <span className="sheet-main"><b>First match</b><span className="muted t-sm">{row('first')?.detail}</span></span>
+                <span className="sheet-ctl"><span className={`t-sm ${row('first')?.done ? 'ok-text' : 'muted'}`}>{sub.lobby ? (firstToArm(sub.lobby)?.armed ? 'Armed' : 'Arms on start') : 'Selected'}</span></span>
+              </div>
+              {row('autopilot') && (
+                <div className="sheet-row">
+                  <Tick done />
+                  <span className="sheet-main"><b>Autopilot</b> <span className="faint t-xs">Optional</span><span className="muted t-sm">{row('autopilot')!.detail}</span></span>
+                  <span className="sheet-ctl"><Switch on={autopilot} label="Autopilot" disabled={!!s.autopilotBlock && !sub.lobby} onChange={setAutopilot} /></span>
+                </div>
+              )}
+            </div>
+            <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
+            <p className="faint t-xs center">Air never streams or switches scenes.</p>
+          </>
+        )}
       </div>
     </div>
   );

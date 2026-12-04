@@ -79,7 +79,7 @@ export interface PaletteActions {
 function commands(s: Snapshot, run: Run, a: PaletteActions): Command[] {
   const list: Command[] = PAGE_ORDER.map((p) => ({ id: `go-${p}`, group: 'Go to', label: PAGE_NAME[p], run: () => a.go(p) }));
   list.push(
-    { id: 'new-match', group: 'Match', label: 'New match', keywords: 'create wizard', run: () => a.command('new-match') },
+    { id: 'new-match', group: 'Match', label: 'New show', keywords: 'create wizard', run: () => a.command('new-match') },
     { id: 'rehearse', group: 'Match', label: 'Rehearse this match', keywords: 'preview sample practice', run: () => a.command('rehearse') },
     { id: 'autopilot-rules', group: 'Match', label: 'Autopilot steps and presets', keywords: 'rules rundown', run: () => a.command('autopilot') },
     { id: 'teams', group: 'Match', label: 'Teams and players', keywords: 'lineup roster riot photo', run: () => a.command('teams') },

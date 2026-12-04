@@ -3,6 +3,7 @@
 // Esportra results on the right. Keys, Cue/Take, autopilot and moments work as before (ConsoleScreen).
 import { lookOverlay } from '../../shared/look.ts';
 import { browserSource } from '../../shared/browser-source.ts';
+import { pageHost } from '../../shared/graphics-lan.ts';
 import { useState } from 'react';
 import type { LayerRow, Snapshot } from '../../shared/api.ts';
 import { SECTION_SCREENS } from '../../shared/autopilot.ts';
@@ -11,7 +12,8 @@ import { sponsorsOn } from '../../shared/key-actions.ts';
 import { keyLabel, keyOf } from '../../shared/keymap.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
-import { Preview, overlayUrl } from './Preview.tsx';
+import { overlayUrl } from './Preview.tsx';
+import { HudStage } from './HudStage.tsx';
 import { ICONS } from './ui.tsx';
 
 export type Phase = 'pre' | 'ingame' | 'post' | 'lower' | 'extras';
@@ -181,7 +183,7 @@ export function GraphicDetail({ s, run, item, cycle }: { s: Snapshot; run: Run; 
             <div className="field"><span>Stats</span>
               <div className="cp-chips">{Object.keys(STAT_NAME).map((k) => {
                 const on = opts.stats.includes(k);
-                return <button key={k} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => void run(() => air.postOptions({ stats: on ? opts.stats.filter((x) => x !== k) : [...opts.stats, k] }))}>{STAT_NAME[k]}</button>;
+                return <button key={k} type="button" className="chip" aria-pressed={on} onClick={() => void run(() => air.postOptions({ stats: on ? opts.stats.filter((x) => x !== k) : [...opts.stats, k] }))}>{STAT_NAME[k]}</button>;
               })}</div>
               <span className="hint">ADR and HS% only with player PCs; a dash otherwise. Up to six.</span>
             </div>
@@ -221,7 +223,7 @@ export function GraphicDetail({ s, run, item, cycle }: { s: Snapshot; run: Run; 
             </select>
           </label>
         )}
-        {screen && POST_RECORD.has(screen) && rec?.record ? <RecordTable s={s} /> : screen ? <Preview key={`${screen}:${rowStyle(s, screen)}`} src={overlayUrl(s, lookOverlay(screen, s.setup.screens.find((x) => x.id === screen)?.overlay ?? screen, rowStyle(s, screen)), { match: m.code })} label={item.label} /> : null}
+        {screen && POST_RECORD.has(screen) && rec?.record ? <RecordTable s={s} /> : screen ? <HudStage key={`${screen}:${rowStyle(s, screen)}`} s={s} run={run} kind="valorant" follow title={item.label} controls={['backdrop']} url={overlayUrl(s, lookOverlay(screen, s.setup.screens.find((x) => x.id === screen)?.overlay ?? screen, rowStyle(s, screen)), { match: m.code })} /> : null}
       </div>
     </section>
   );
@@ -233,7 +235,7 @@ function ClipSource({ s, item }: { s: Snapshot; item: Item }) {
   const [done, setDone] = useState(false);
   // In-game parts all live on the one HUD page, which Live › Sources copies; each full-screen graphic has its own.
   const screen = item.row?.id.startsWith('fs:') ? item.row.id.slice(3) : null;
-  const links = screen ? browserSource(s.engine.port ?? 0, s.setup.screens, { show: screen, style: rowStyle(s, screen) }) : null;
+  const links = screen ? browserSource(s.engine.port ?? 0, s.setup.screens, { show: screen, style: rowStyle(s, screen) }, pageHost(s.graphicsLan)) : null;
   if (!links) return null;
   const copy = () => void air.copy(links.url).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }, () => setDone(false));
   return (

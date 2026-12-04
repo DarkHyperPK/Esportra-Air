@@ -54,7 +54,7 @@ export class FakeObs extends EventEmitter implements ObsSocket {
       case 'GetRecordStatus': return { outputActive: false };
       case 'GetSceneList': return { currentProgramSceneName: this.program, scenes: [...this.scenes.keys()].map((sceneName) => ({ sceneName })) };
       case 'GetSceneCollectionList': return { currentSceneCollectionName: 'Test collection', sceneCollections: ['Test collection'] };
-      case 'GetInputList': return { inputs: [...this.inputs].map(([inputName, i]) => ({ inputName, inputKind: i.inputKind })) };
+      case 'GetInputList': return { inputs: [...this.inputs].map(([inputName, i]) => ({ inputName, inputKind: i.inputKind, unversionedInputKind: i.inputKind.replace(/_v\d+$/, '') })) };
       case 'CreateScene': this.unique(data.sceneName); this.scenes.set(data.sceneName, []); return {};
       case 'SetSceneName': {
         this.unique(data.newSceneName);
@@ -90,6 +90,18 @@ export class FakeObs extends EventEmitter implements ObsSocket {
         this.scenes.get(data.sceneName)!.push({ sceneItemId, sourceName: data.sourceName, enabled: data.sceneItemEnabled });
         this.emit('SceneItemCreated', { sceneName: data.sceneName, sourceName: data.sourceName });
         return { sceneItemId };
+      }
+      case 'RemoveScene': {
+        if (!this.scenes.has(data.sceneName)) throw new Error('No scene');
+        this.scenes.delete(data.sceneName);
+        for (const list of this.scenes.values()) for (let k = list.length - 1; k >= 0; k--) if (list[k]!.sourceName === data.sceneName) list.splice(k, 1);
+        return {};
+      }
+      case 'RemoveInput': {
+        if (!this.inputs.has(data.inputName)) throw new Error('No input');
+        this.inputs.delete(data.inputName);
+        for (const list of this.scenes.values()) for (let k = list.length - 1; k >= 0; k--) if (list[k]!.sourceName === data.inputName) list.splice(k, 1);
+        return {};
       }
       case 'RemoveSceneItem': this.scenes.set(data.sceneName, this.scenes.get(data.sceneName)!.filter((i) => i.sceneItemId !== data.sceneItemId)); return {};
       case 'SetSceneItemTransform': this.item(data.sceneName, data.sceneItemId).transform = data.sceneItemTransform; return {};

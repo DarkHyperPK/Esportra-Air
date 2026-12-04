@@ -1,14 +1,23 @@
 // Walks the producer journey in Chromium against dev/host.ts and saves screenshots (1600×1000, like the PRD pictures).
-//   node dev/walkthrough.cjs <out dir> [host url]
+//   node dev/walkthrough.cjs <out dir> [host url] [--port N] [--engine-port N]
+//   Defaults: dev host http://127.0.0.1:5320 (or --port N) and engine port 5399 (the dev host's defaults).
 'use strict';
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const OUT = path.resolve(process.argv[2] || 'walkthrough');
-const HOST = process.argv[3] || 'http://127.0.0.1:5320';
+const flags = {};
+const positional = [];
+for (let i = 2; i < process.argv.length; i++) {
+  const a = process.argv[i];
+  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); flags[k] = v ?? process.argv[++i]; } else positional.push(a);
+}
+const OUT = path.resolve(positional[0] || 'walkthrough');
+const HOST_PORT = Number(flags.port) || 5320;
+const ENGINE_PORT = Number(flags['engine-port']) || 5399;
+const HOST = positional[1] || `http://127.0.0.1:${HOST_PORT}`;
 fs.mkdirSync(OUT, { recursive: true });
-const call = async (m) => (await fetch(`${HOST}/call/${m}`, { method: 'POST', body: '[]' })).json();
+const call = async (m, ...args) => { const r = await fetch(`${HOST}/call/${m}`, { method: 'POST', body: JSON.stringify(args) }); const b = await r.json(); if (!r.ok) throw new Error(`${m}: ${b.error}`); return b; };
 
 // A small solid-colour PNG, for logo and photo uploads.
 function makePng(hex) {
@@ -46,24 +55,27 @@ let failShot = async () => {};
   page.on('console', (m) => m.type() === 'error' && !/ERR_TUNNEL_CONNECTION_FAILED|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|status of 400|status of 404/.test(m.text()) && errors.push(m.text()));
   let n = 0;
   const shot = async (name) => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(OUT, `${String(++n).padStart(2, '0')}-${name}.png`) }); };
-  const rail = (name) => page.locator('nav.rail').getByRole('button', { name }).click();
+  // 3 Dec: five menu items; HUD library and Graphics studio are two tabs of Graphics.
+  const rail = async (name) => {
+    await page.locator('nav.rail').getByRole('button', { name: name === 'Events' ? 'Shows' : name === 'HUD library' || name === 'Graphics studio' ? 'Graphics' : name }).click();
+    if (name === 'HUD library' || name === 'Graphics studio') await page.getByRole('tablist', { name: 'Graphics' }).getByRole('tab', { name }).click();
+  };
+  // 3 Dec: a show is one screen of four cards; Teams, Setup, Connect and Go live open in place, the rest is under More.
+  const onShow = async () => {
+    if (await page.getByRole('group', { name: 'Show steps' }).count()) return;
+    await rail('Shows');
+    await page.locator('button.show-card').first().click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  };
+  const more = async (item) => { await onShow(); await page.getByRole('button', { name: /^More/ }).click(); await page.getByRole('menuitem', { name: item, exact: true }).click(); await page.waitForTimeout(300); };
+  const card = async (name) => { await onShow(); const c = page.getByRole('group', { name: 'Show steps' }).getByRole('button', { name: new RegExp(name) }); if ((await c.getAttribute('aria-expanded')) !== 'true') await c.click(); await page.waitForTimeout(300); };
   // A step of the open match (approved 12 Nov: the match is the hub). From anywhere: Events, the
   // selected match's event, then the match.
   const step = async (name) => {
-    const steps = page.getByRole('navigation', { name: 'Match steps' });
-    if (!(await steps.count())) {
-      await rail('Events');
-      await page.locator('.ev-card, .ev-match').first().waitFor();
-      if (await page.locator('.ev-card').count()) {
-        const cur = page.locator('.ev-card[aria-current="true"]');
-        await ((await cur.count()) ? cur : page.locator('.ev-card')).first().click();
-      }
-      const cur = page.locator('.ev-match[aria-current="true"]');
-      await ((await cur.count()) ? cur : page.locator('.ev-match')).first().getByRole('button', { name: 'Open' }).click();
-      // Opening waits for the engine to switch match; wait for the match itself.
-      await steps.waitFor();
-    }
-    await steps.getByRole('button', { name, exact: true }).click();
+    if (name === 'Teams/Players') return card('Teams');
+    if (name === 'OBS') return more('OBS and vMix');
+    if (name === 'Overview') { await onShow(); return; }
+    return more(name);
   };
   const btn = (name, opts) => page.getByRole('button', { name, ...opts }).first().click();
   // Types the way a person does, after a pause long enough for live updates to arrive, and checks the
@@ -104,7 +116,7 @@ let failShot = async () => {};
   await shot('first-run-obs');
   await btn('Finish');
   // No event yet: Air opens on Events, the top of the tree (never on Live).
-  await page.getByRole('heading', { name: 'Set up your first event' }).waitFor();
+  await page.getByRole('heading', { name: 'Set up your first show' }).waitFor();
   await shot('first-landing-event');
   // The game for the whole app: a menu beside the product name.
   await page.getByRole('button', { name: /^Valorant/ }).click();
@@ -112,17 +124,53 @@ let failShot = async () => {};
   await shot('game-switcher');
   await page.keyboard.press('Escape');
 
-  // Event first (build step 3): identity, the people on air and the sponsors every match uses.
-  await page.getByLabel('New event name').fill('Community Cup');
-  await btn('New event');
-  await page.locator('.ev-card').filter({ hasText: 'Community Cup' }).click();
+  // New show (3 Dec): one small dialog makes the event and its match with working defaults, then opens the Show screen.
+  const editor = (name) => page.getByRole('dialog', { name });
+  const png = (hex) => { const f = path.join(OUT, `img-${hex.slice(1)}.png`); fs.writeFileSync(f, makePng(hex)); return f; };
+  await btn('New show', { exact: true });
+  await editor('New show').waitFor();
+  await shot('new-show');
+  await editor('New show').getByLabel('Show name').fill('Community Cup');
+  await editor('New show').getByRole('button', { name: 'Create' }).click();
   await page.getByRole('heading', { name: 'Community Cup' }).waitFor();
-  await page.getByRole('tab', { name: 'Branding' }).click();
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await shot('show-screen');
+  // 4 Dec: a new show starts with placeholder teams, so Start show is blocked until real ones are picked. Each blocker opens its card.
+  {
+    await page.locator('.golive-cta').click();
+    const blocked = page.getByRole('dialog', { name: 'Go live' });
+    await blocked.getByText('Before you can start').waitFor();
+    await blocked.getByRole('button', { name: /Pick the team for side A/ }).waitFor();
+    await blocked.getByRole('button', { name: /Pick the team for side B/ }).waitFor();
+    if (!(await blocked.getByRole('button', { name: 'Start show', exact: true }).isDisabled())) throw new Error('Start show must be blocked while a side has no real team');
+    await shot('go-live-blocked');
+    await blocked.getByRole('button', { name: /Pick the team for side A/ }).click();
+    await blocked.waitFor({ state: 'detached' });
+    await page.locator('#show-panel').waitFor();
+  }
+  // The match this journey plays: Night Owls against Crimson Five (made-up teams, generated logos), made inside the event.
+  {
+    const dataUrl = (hex) => `data:image/png;base64,${makePng(hex).toString('base64')}`;
+    const logo = async (hex) => call('uploadImage', dataUrl(hex));
+    const roster = [['JUNO', 'MIRA', 'DAX', 'RIKU', 'ECHO'], ['KAIRO', 'SOL', 'VEX', 'NYX', 'ZEN']];
+    const players = roster.map((r, t) => r.map((ign, i) => ({ name: ign[0] + ign.slice(1).toLowerCase(), gameId: `${ign}#${t ? 'CRF' : 'NWL'}`, role: i < 5 ? 'Player' : 'Sub', photo: '' })));
+    const eventId = (await call('snapshot')).event.id;
+    const owl = { name: 'Night Owls', tag: 'NWL', color: '#22d3ee', logo: await logo('#22d3ee') };
+    const cr = { name: 'Crimson Five', tag: 'CRF', color: '#f43f5e', logo: await logo('#f43f5e') };
+    await call('createMatch', { bestOf: 3, eventId, template: 'standard', stage: 'Playoffs', teams: [owl, cr], players });
+    // S6: a second match in the same event, so Next match has somewhere to go once this series is won. This one stays selected.
+    const first = (await call('snapshot')).match.id;
+    await call('createMatch', { bestOf: 3, eventId, template: 'standard', stage: 'Playoffs', teams: [{ name: 'Iron Wolves', tag: 'IRW', color: '#94a3b8', logo: '' }, { name: 'Solar Drift', tag: 'SOL', color: '#f59e0b', logo: '' }], players: [[], []] });
+    await call('selectMatch', first);
+  }
+  await page.getByText('Night Owls vs Crimson Five').first().waitFor();
+  await shot('show-teams-made');
+  // Event identity, people and sponsors: More menu.
+  await more('Branding');
   await page.getByLabel('Stages').fill('Groups, Playoffs, Grand final');
   await btn('Save', { exact: true });
-  await page.getByText('Groups · Playoffs · Grand final').waitFor();
-  const editor = (name) => page.getByRole('dialog', { name });
-  await page.getByRole('tab', { name: 'Talent and sponsors' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true, disabled: true }).waitFor();
+  await more('Talent and sponsors');
   await btn('Add person');
   await editor('Add a person').getByLabel('Name on air').fill('Sara Malik');
   await editor('Add a person').getByLabel('Handle').fill('@saram');
@@ -135,100 +183,13 @@ let failShot = async () => {};
   await editor('Add a person').getByLabel('OBS source').fill('Game Capture');
   await editor('Add a person').getByRole('button', { name: 'Save' }).click();
   await editor('Add a person').waitFor({ state: 'detached' });
-  await page.locator('.talent-row').filter({ hasText: 'Sara Malik' }).getByRole('button', { name: 'Edit' }).click();
-  await editor('Sara Malik').getByLabel('Camera link').waitFor();
-  await shot('event-person-editor');
-  await editor('Sara Malik').getByRole('button', { name: 'Cancel' }).click();
   await btn('Add sponsor');
   await editor('Add a sponsor').getByLabel('Name').fill('Acme Energy');
   await editor('Add a sponsor').getByRole('button', { name: 'Title sponsor' }).click();
   await editor('Add a sponsor').getByLabel('Read').fill('This match is brought to you by Acme Energy.');
-  await shot('event-sponsor-editor');
   await editor('Add a sponsor').getByRole('button', { name: 'Save' }).click();
   await editor('Add a sponsor').waitFor({ state: 'detached' });
-  await page.getByText('Half the slots or more').waitFor();
-  await shot('event');
-
-  await page.getByRole('tab', { name: 'Matches' }).click();
-  await page.getByText('No matches in this event yet.').waitFor();
-  await shot('first-show');
-  await btn('New match', { exact: true });
-  const wizard = page.getByRole('dialog', { name: 'New match' });
-  await wizard.waitFor();
-  // Teams: names, colours and logos.
-  const png = (hex) => { const fs = require('node:fs'); const f = path.join(OUT, `img-${hex.slice(1)}.png`); fs.writeFileSync(f, require('node:zlib') && makePng(hex)); return f; };
-  const teamCards = wizard.locator('.team-card');
-  await teamCards.nth(0).getByLabel('Team name').fill('Night Owls');
-  await teamCards.nth(1).getByLabel('Team name').fill('Crimson Five');
-  await teamCards.nth(0).locator('input[type=file]').setInputFiles(png('#22d3ee'));
-  await teamCards.nth(1).locator('input[type=file]').setInputFiles(png('#f43f5e'));
-  await teamCards.nth(1).locator('.imgpick-btn img').waitFor();
-  await shot('wizard-teams');
-  await wizard.getByRole('button', { name: 'Continue' }).click();
-  // Players: display names, Riot IDs and a photo (the sample match's in-game names).
-  const roster = [['JUNO', 'MIRA', 'DAX', 'RIKU', 'ECHO'], ['KAIRO', 'SOL', 'VEX', 'NYX', 'ZEN']];
-  for (const t of [0, 1]) {
-    const rows = wizard.locator('.lineup').nth(t).locator('.player-row');
-    for (let i = 0; i < 5; i++) {
-      await rows.nth(i).getByLabel('Display name').fill(roster[t][i][0] + roster[t][i].slice(1).toLowerCase());
-      await rows.nth(i).getByLabel('In-game name').fill(`${roster[t][i]}#${t ? "CRF" : "NWL"}`);
-    }
-  }
-  await wizard.locator('.lineup').nth(0).locator('.player-row').nth(0).locator('input[type=file]').setInputFiles(png('#a78bfa'));
-  await wizard.locator('.lineup').nth(0).locator('.player-row .imgpick-btn img').first().waitFor();
-  await shot('wizard-players');
-  await wizard.getByRole('button', { name: 'Continue' }).click();
-  // The event line: started inside the event, so the wizard just says so; the stage sits next to it.
-  await wizard.getByLabel('Stage on air').fill('Playoffs');
-  await wizard.getByText('On air: Sara Malik, Omar Sheikh · 1 sponsor', { exact: false }).waitFor();
-  if (await wizard.getByRole('button', { name: /Event/ }).count()) throw new Error('the Event step is gone (approved mock, 14 Nov)');
-  // Screens: every screen previewed; Standard ticks the usual show; the banner style sits with the HUD.
-  await wizard.getByRole('checkbox', { name: 'Match intro' }).waitFor();
-  if (await wizard.getByRole('checkbox', { name: 'Map veto' }).getAttribute('aria-checked') !== 'true') throw new Error('Standard ticks the map veto');
-  await wizard.getByRole('checkbox', { name: 'Standings' }).click();
-  if (await wizard.getByRole('checkbox', { name: 'Standings' }).getAttribute('aria-checked') !== 'true') throw new Error('a screen can be ticked');
-  await wizard.getByRole('radio', { name: 'Impact' }).click();
-  await page.waitForTimeout(2500);
-  await shot('wizard-screens');
-  await wizard.getByRole('button', { name: 'Create match · maps and veto' }).click();
-  // Maps and veto (veto panel, approved mock 16 Nov): the coin toss, the winner defers, a ban by clicking a map tile.
-  await wizard.getByRole('button', { name: 'Flip coin' }).click();
-  await wizard.getByText(/won the toss/).waitFor();
-  const winner = (await call('snapshot')).matchData.vetoFirst;
-  await wizard.getByRole('button', { name: /^Defer/ }).click();
-  await page.waitForTimeout(400);
-  await wizard.getByRole('button', { name: 'Ban Bind' }).click();
-  await page.waitForTimeout(600);
-  { const md = (await call('snapshot')).matchData; if (md.vetoFirst !== 1 - winner || md.veto[0]?.map !== 'BIND' || md.veto[0]?.team !== 1 - winner) throw new Error('the toss winner deferred, so the other team bans first: ' + JSON.stringify(md.veto)); }
-  await shot('wizard-veto');
-  // Put it back: the match's Match data step enters the full veto later.
-  await wizard.getByRole('button', { name: 'Undo last' }).click();
-  await page.waitForTimeout(400);
-  if ((await call('snapshot')).matchData.vetoFirst !== 0) { await wizard.getByRole('button', { name: 'Swap who starts' }).click(); await page.waitForTimeout(400); }
-  await wizard.getByRole('button', { name: 'Continue', exact: true }).click();
-  // Show text and event data: optional, in the wizard too (16 Nov).
-  await wizard.getByRole('tablist', { name: 'Show text and event data' }).waitFor();
-  await shot('wizard-show-text');
-  await wizard.getByRole('button', { name: 'Skip' }).click();
-  // Rehearse: one big picture and the screens just picked, in show order.
-  await wizard.getByRole('button', { name: /Play/ }).first().waitFor();
-  { const snap = await call('snapshot'); if (!snap.rundown.some((r) => r.show === 'standings') || !snap.rundown.some((r) => r.show === 'map-veto')) throw new Error('the ticked screens are the Rundown'); }
-  await wizard.getByRole('complementary', { name: 'Your show' }).getByText('Standings').waitFor();
-  await shot('wizard-rehearse-ready');
-  await wizard.getByRole('group', { name: 'Rehearsal speed' }).getByRole('button', { name: '4×' }).click();
-  await wizard.getByRole('button', { name: /^▶ Play/ }).click();
-  await wizard.locator('.reh2-item.now', { hasText: 'Halftime' }).waitFor({ timeout: 90_000 });
-  await page.waitForTimeout(1200);
-  await shot('wizard-rehearse-halftime');
-  await wizard.locator('.reh2-item.now', { hasText: 'Map result' }).waitFor({ timeout: 90_000 });
-  await page.waitForTimeout(1200);
-  await shot('wizard-rehearse-map-result');
-  // Jump straight to a screen from Your show.
-  await wizard.getByRole('complementary', { name: 'Your show' }).getByRole('button', { name: /Standings/ }).click();
-  await wizard.locator('.reh2-item.now', { hasText: 'Standings' }).waitFor({ timeout: 10_000 });
-  await wizard.getByRole('button', { name: 'Finish · Readiness' }).click();
-  await wizard.waitFor({ state: 'detached' });
-  await page.locator('[title="Sara Malik, Omar Sheikh · 1 sponsor"]').waitFor(); // a Ready chip
+  await shot('show-talent');
   await shot('readiness-first-run');
   await step('Teams/Players');
   await shot('match-teams');
@@ -317,18 +278,14 @@ let failShot = async () => {};
   await page.keyboard.press('Enter');
   await page.getByRole('textbox', { name: 'Countdown · minutes' }).and(page.locator('[value="7"]')).waitFor();
   await shot('match-data-show-edited');
-  await btn('← Community Cup');
-  await page.locator('.ev-match').first().waitFor();
-  await shot('matches');
-  await page.locator('.ev-match').first().getByRole('button', { name: 'Open' }).click();
-  await page.getByRole('navigation', { name: 'Match steps' }).waitFor();
+  await btn('← Shows');
+  await page.locator('button.show-card').first().waitFor();
+  await shot('shows');
   await step('Rehearse');
   await page.getByRole('region', { name: 'Rehearse' }).waitFor();
   await page.waitForTimeout(1500);
   await shot('match-rehearse');
-  await step('Overview');
-  // Art: this sandbox cannot reach media.valorant-api.com, so Readiness offers to download again.
-  await page.getByText(/pictures are not on this PC yet/).waitFor({ timeout: 30_000 });
+  // (3 Dec: the Overview step and its art notice are gone; the Show screen's cards replace them.)
 
   // HUD library: live previews with this match's teams.
   await rail('HUD library');
@@ -348,7 +305,7 @@ let failShot = async () => {};
   await pack.getByRole('button', { name: 'In the show', exact: true }).click();
   await pack.getByRole('option', { name: /Win probability/ }).waitFor();
   if (await pack.getByRole('option', { name: /Player cams/ }).count() !== 0) throw new Error('Player cams was not ticked, so it is not in the show');
-  if (await pack.getByRole('option', { name: /Agent select/ }).count() !== 1) throw new Error('Agent select was ticked (Standard), so it is in the show');
+  // (3 Dec: Results only is applied just above, so Agent select is not in the show; the old check assumed Standard.)
   await shot('pack-in-my-show');
   await pack.getByRole('button', { name: /In the HUD ✓/ }).click();
   await pack.getByRole('option', { name: /Win probability/ }).waitFor({ state: 'detached' });
@@ -359,12 +316,12 @@ let failShot = async () => {};
   // Map veto in both looks.
   await pack.getByRole('button', { name: 'All', exact: true }).click();
   await pack.getByRole('option', { name: /Map veto/ }).click();
-  await pack.getByRole('tab', { name: 'Overlay bar' }).click();
+  await pack.getByRole('group', { name: 'Look', exact: true }).getByRole('button', { name: 'Overlay bar' }).click();
   await page.waitForTimeout(2500);
   // Each graphic lists its looks: the built-in ones to start from.
   await pack.getByRole('region', { name: 'Looks' }).getByRole('button', { name: 'Start from this' }).first().waitFor();
   await shot('pack-over-the-game');
-  await pack.getByRole('tab', { name: 'Full screen' }).click();
+  await pack.getByRole('group', { name: 'Look', exact: true }).getByRole('button', { name: 'Full screen' }).click();
   // A screen goes into this match's Rundown.
   await pack.getByRole('button', { name: 'All', exact: true }).click();
   await pack.getByRole('option', { name: /Player cams/ }).click();
@@ -387,12 +344,21 @@ let failShot = async () => {};
   await page.getByRole('heading', { name: 'Settings' }).waitFor({ state: 'detached' });
   await rail('Settings');
   await page.getByRole('heading', { name: 'Settings' }).waitFor();
-  await step('OBS');
-  await btn('Add all to OBS');
-  await page.getByRole('button', { name: 'Rebuild scenes', exact: true }).waitFor();
-  await page.getByLabel('Use an existing OBS source for Game feed').selectOption('Game Capture');
-  await page.getByText('Game Capture').first().waitFor();
+  // 3 Dec (S4): OBS is set up in the Go live sheet: pick the game picture, then Set up OBS (three scenes).
+  await rail('Shows');
+  await page.locator('button.show-card').first().click();
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await page.locator('.golive-cta').click();
+  const obsSheet = page.getByRole('dialog', { name: 'Go live' });
+  await obsSheet.getByText('Pick your game picture').waitFor();
+  await obsSheet.getByLabel('Game picture').selectOption('Game Capture');
+  await obsSheet.getByRole('button', { name: 'Set up OBS' }).click();
+  await obsSheet.getByText('3 scenes ready').waitFor();
   await shot('scenes');
+  await page.keyboard.press('Escape');
+  { const sc = (await call('snapshot')).obs;
+    if (sc.scenes.map((x) => x.key).join() !== 'live,fullscreen,break' || !sc.scenes.every((x) => x.inObs)) throw new Error('Set up OBS did not make the three scenes');
+    if (sc.capture.state !== 'ready') throw new Error('the game picture pick was not kept'); }
 
   // OBS opens each browser source once
   const snap = await call('snapshot');
@@ -406,8 +372,8 @@ let failShot = async () => {};
   await page.waitForTimeout(2500);
 
   await step('OBS');
-  await page.getByRole('heading', { name: 'Browser sources' }).scrollIntoViewIfNeeded();
-  await page.getByText(/\d of \d connected/).first().waitFor();
+  await page.getByRole('button', { name: 'Rebuild', exact: true }).waitFor();
+  await page.getByText('Pages for vMix').scrollIntoViewIfNeeded();
   await shot('outputs');
 
   // Go live (build step 5): My show to OBS, game data only with the consent tick, autopilot off for
@@ -415,10 +381,11 @@ let failShot = async () => {};
   await step('Overview');
   await page.getByText(/ready$/).first().waitFor();
   await shot('readiness');
-  // Full HD: the page stays compact and centred, and the Go live label sits inside its button.
+  // Full HD: the top bar's Go live button keeps its label inside it.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(300);
-  const fit = await page.getByRole('button', { name: 'Go live', exact: true }).evaluate((b) => {
+  const cta = page.locator('.golive-cta');
+  const fit = await cta.locator('.cta-go').evaluate((b) => {
     const r = b.getBoundingClientRect();
     const t = document.createRange(); t.selectNodeContents(b); const tr = t.getBoundingClientRect();
     return { inside: tr.left >= r.left - 1 && tr.right <= r.right + 1, width: r.width };
@@ -426,15 +393,18 @@ let failShot = async () => {};
   if (!fit.inside) throw new Error(`Go live label outside its button: ${JSON.stringify(fit)}`);
   await shot('readiness-1920');
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await btn('Go live', { exact: true });
+  // 3 Dec: one Go live sheet from the top bar. Nothing starts by itself: Allow game data is off until ticked.
+  await cta.click();
   const golive = page.getByRole('dialog', { name: 'Go live' });
-  await golive.getByRole('switch', { name: 'Add Air’s scenes to OBS', checked: true }).waitFor(); // on: OBS is connected
-  await golive.getByRole('switch', { name: 'Autopilot', checked: false }).waitFor(); // off until ticked
-  await golive.getByRole('checkbox').check();
+  await golive.getByText('3 scenes ready').waitFor(); // Air's scenes were set up in the OBS step above
+  await golive.getByRole('switch', { name: 'Autopilot', checked: false }).waitFor(); // off until switched on
+  await golive.getByRole('switch', { name: 'Allow game data', checked: false }).waitFor(); // consent is never pre-ticked
+  if ((await call('snapshot')).feed.state !== 'off') throw new Error('opening the Go live sheet started game data');
+  await golive.getByRole('switch', { name: 'Allow game data' }).click();
   await shot('go-live');
-  await golive.getByRole('button', { name: 'Go live', exact: true }).click();
+  await golive.getByRole('button', { name: 'Start show', exact: true }).click();
   await golive.getByRole('button', { name: 'Open Live' }).waitFor();
-  await golive.getByText('Now start your stream in OBS.').waitFor();
+  await golive.getByText(/Air never streams or switches scenes/).waitFor();
   await shot('go-live-done');
   if (!(await call('snapshot')).obs.scenes.every((x) => x.inObs)) throw new Error('Go live did not put every scene in OBS');
 
@@ -499,18 +469,15 @@ let failShot = async () => {};
 
   // Autopilot (S4): start, take two manual segments, let a round going live open a hold window, hold it, take now.
   await rail('Live');
-  const code = (await (await fetch('http://127.0.0.1:5320/call/snapshot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })).json()).match.code;
-  const post = (body) => fetch(`http://127.0.0.1:5399/api/${code}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const code = (await (await fetch(`${HOST}/call/snapshot`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[]' })).json()).match.code;
+  const post = (body) => fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${code}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   await btn('Start autopilot');
   await page.locator('.next-card').getByText('Match intro', { exact: true }).waitFor();
   await shot('autopilot-armed');
   await page.keyboard.press(' ');           // Space takes the waiting step: the intro goes up full screen
-  // The ticked pre-show screens follow on Take: the veto, then agent select, then back to the game.
-  await page.waitForFunction(() => /Map veto/.test(document.querySelector('.next-card')?.textContent ?? ''));
-  await page.keyboard.press(' ');
-  await page.waitForFunction(() => /Agent select/.test(document.querySelector('.next-card')?.textContent ?? ''));
-  await page.keyboard.press(' ');
-  await page.waitForFunction(() => /Map 1 · Back to the game/.test(document.querySelector('.next-card')?.textContent ?? ''));
+  // 3 Dec: the show template applied above is Results only, so there is no veto or agent select row: after the intro the show goes back to the game.
+  // Back to the game is Now, with Halftime Next.
+  await page.waitForFunction(() => /Now\s*Map 1 · Back to the game/.test(document.body.innerText.replace(/\n+/g, ' ')) || /Map 1 · Back to the game/.test(document.querySelector('.next-card')?.textContent ?? ''));
   await page.waitForTimeout(2500);
   await shot('autopilot-intro-on-air');
   await post([{ feature: 'match_info', key: 'round_phase', data: 'shopping' }]);
@@ -540,11 +507,15 @@ let failShot = async () => {};
   const section = (name) => page.getByRole('region', { name, exact: true });
   await btn('Use a starting template');
   await page.getByRole('menuitem', { name: /Results only/ }).click();
-  await section('Between maps').getByText(/^When I press Take/).first().waitFor();
+  await section('Between maps').getByText('Take', { exact: true }).first().waitFor();
   await btn('Use a starting template');
   await page.getByRole('menuitem', { name: /Standard show/ }).click();
   // Browser source per row (17 Nov): Map result's source follows Air's Take, in the row's look.
+  // 3 Dec: a row's details (chevron) hold Edit rule, Move, Browser source and Remove.
+  await page.getByRole('button', { name: 'Details for Back to the game' }).click();
   if (await page.getByRole('button', { name: 'Browser source for Back to the game' }).count()) throw new Error('a row without its own graphic has no browser source');
+  await page.getByRole('button', { name: 'Details for Back to the game' }).click();
+  await page.getByRole('button', { name: 'Details for Map result' }).first().click();
   await page.getByRole('button', { name: 'Browser source for Map result' }).first().click();
   { const url = await page.getByRole('textbox', { name: 'Follows Air address' }).first().inputValue(); if (!/\/o\/[0-9a-f-]{36}\?only=map-result&style=(full|band)$/.test(url)) throw new Error('Map result has its own browser source: ' + url); }
   await page.getByRole('group', { name: 'Browser source' }).getByRole('button', { name: 'Copy' }).first().click();
@@ -552,7 +523,7 @@ let failShot = async () => {};
   { const st = await (await fetch(`${HOST}/dev/state`)).json(); if (!/only=map-result/.test(st.clipboard ?? '')) throw new Error('the address is on the clipboard: ' + st.clipboard); }
   await shot('rundown-browser-source');
   await page.getByRole('button', { name: 'Browser source for Map result' }).first().click();
-  await section('Between maps').getByText(/^By itself when the map ends/).waitFor();
+  await section('Between maps').locator('.rd-trigger[title^="By itself when the map ends"]').first().waitFor();
   // Graphics › Templates: a look of our own for Map result over the game (approved mock, 13 Nov).
   await rail('Graphics studio');
   await page.getByRole('tab', { name: /Looks/ }).click();
@@ -653,7 +624,7 @@ let failShot = async () => {};
   await shot('add-screen');
   await addDrawer.getByRole('button', { name: 'Add to rundown' }).click();
   await addDrawer.waitFor({ state: 'detached' });
-  await section('Between maps').getByText(/map 2 · 20 s/).waitFor();
+  await section('Between maps').getByText(/Map 2 · 20 s/).waitFor();
   { const snap = await call('snapshot'); const gold = snap.templates.find((x) => x.name === 'Gold result'); if (!snap.rundown.some((r) => r.show === 'map-result' && r.style === 'band' && r.template === gold.id)) throw new Error('the row did not keep its look'); }
   // Desk in Post-show is an OBS scene: no rule, Air never switches to it.
   await section('Post-show').getByRole('button', { name: 'Add screen' }).click();
@@ -662,7 +633,7 @@ let failShot = async () => {};
   await postDrawer.getByText(/is its own OBS scene/).waitFor();
   await postDrawer.getByRole('button', { name: 'Add to rundown' }).click();
   await postDrawer.waitFor({ state: 'detached' });
-  await section('Post-show').getByText(/In OBS: switch to/).waitFor();
+  await section('Post-show').getByText('In OBS', { exact: true }).waitFor();
   // The in-game HUD is one row; its parts are switches.
   const parts = page.getByRole('group', { name: 'Parts of the in-game HUD' });
   const winProb = parts.getByRole('button', { name: /Win probability/ });
@@ -688,21 +659,24 @@ let failShot = async () => {};
   await preDrawer.waitFor({ state: 'detached' });
   if ((await call('snapshot')).rundown.find((r) => r.show === 'holding')?.style !== 'band') throw new Error('Break did not take the frame');
   await page.getByText('Look of Starting soon, Break and Ending').click();
-  await page.getByText(/The two windows show what you put in ESPORTRA · Break window 1 and 2/).waitFor();
+  await page.getByText(/The two see-through windows show whatever you put behind ESPORTRA · Break/).waitFor();
   await page.getByRole('radiogroup', { name: /Look of Starting soon/ }).getByRole('radio', { name: /Default classic/ }).click();
-  await page.getByText(/The two windows show what you put/).waitFor({ state: 'detached' });
+  await page.getByText(/The two see-through windows show/).waitFor({ state: 'detached' });
   if ((await call('snapshot')).rundown.find((r) => r.show === 'holding')?.style !== 'full') throw new Error('Break did not go back to classic');
+  await section('Pre-show').getByRole('button', { name: /^Details for Starting soon/ }).click();
   await section('Pre-show').getByRole('button', { name: /^Remove Starting soon/ }).click();
   await section('Pre-show').getByText('Look of Starting soon, Break and Ending').waitFor({ state: 'detached' });
+  await section('Post-show').getByRole('button', { name: 'Details for Desk' }).click();
   await section('Post-show').getByRole('button', { name: 'Remove Desk' }).click();
-  await section('Post-show').getByText(/In OBS: switch to/).waitFor({ state: 'detached' });
+  await section('Post-show').getByText('In OBS', { exact: true }).waitFor({ state: 'detached' });
   await step('Overview');
   // A played match keeps the teams it was played with; Reopen makes it follow Teams/Players again.
-  await btn('Mark as finished');
-  await page.getByText(/It keeps the teams and players it was played with/).waitFor();
+  // 3 Dec: the item switcher in the Show header says finished (the old note moved with the redesign); the match keeps its teams.
+  await more('Mark this match as finished');
+  await page.locator('option', { hasText: '· finished' }).first().waitFor({ state: 'attached' });
   await shot('match-finished');
-  await btn('Reopen');
-  await page.getByText(/It keeps the teams and players it was played with/).waitFor({ state: 'detached' });
+  await more('Reopen this match');
+  await page.locator('option', { hasText: '· finished' }).first().waitFor({ state: 'detached' });
 
   // Player cameras (S5): make links, copy one, 10-up; the overlay pages show the streams and report connection.
   await step('Player PCs and cameras');
@@ -718,16 +692,16 @@ let failShot = async () => {};
   await page.getByLabel('Player cameras').scrollIntoViewIfNeeded();
   await shot('cameras');
   for (const [name, selector] of [['cam-grid', '.camwall .cam iframe'], ['ingame', '.player-cams .cam iframe']]) {
-    if (name === 'ingame') await fetch(`http://127.0.0.1:5399/control/action`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify({ match: code, name: 'cams.set', args: { layout: 'ingame' } }) });
+    if (name === 'ingame') await fetch(`http://127.0.0.1:${ENGINE_PORT}/control/action`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify({ match: code, name: 'cams.set', args: { layout: 'ingame' } }) });
     const overlay = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-    await overlay.goto(`http://127.0.0.1:5399/overlays/${name === 'ingame' ? 'ingame' : 'cam-grid'}.html?match=${code}&screen=1`);
+    await overlay.goto(`http://127.0.0.1:${ENGINE_PORT}/overlays/${name === 'ingame' ? 'ingame' : 'cam-grid'}.html?match=${code}&screen=1`);
     await overlay.waitForSelector(selector, { state: 'attached' });
     const srcs = await overlay.$$eval(selector, (f) => f.map((x) => x.src));
     if (srcs.length !== 3 || !srcs.every((u) => u.startsWith('https://vdo.ninja/?view=') && u.includes('noaudio'))) throw new Error(`${name}: expected 3 camera views, got ${JSON.stringify(srcs)}`);
     // A camera reporting in through VDO.Ninja's iframe API turns its window live and reaches the engine.
     await overlay.evaluate((sel) => { const f = document.querySelector(sel); window.dispatchEvent(new MessageEvent('message', { data: { action: 'view-connection', value: true }, source: f.contentWindow })); }, selector);
     await overlay.waitForTimeout(400);
-    const status = await (await fetch('http://127.0.0.1:5399/control/status', { headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef' } })).json();
+    const status = await (await fetch(`http://127.0.0.1:${ENGINE_PORT}/control/status`, { headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef' } })).json();
     const cams = status.rooms.find((r) => r.match === code.toUpperCase()).cams;
     if (cams.flat().filter(Boolean).length !== 1) throw new Error(`${name}: one camera should report connected, got ${JSON.stringify(cams)}`);
     if (name === 'cam-grid') { await overlay.locator('.camwall-title').waitFor({ state: 'visible' }); await overlay.waitForTimeout(1500); }
@@ -748,8 +722,8 @@ let failShot = async () => {};
   await step('Rundown');
   await page.getByRole('region', { name: 'Pre-show', exact: true }).waitFor();
   await shot('my-show');
-  await btn('← Community Cup');
-  await page.getByRole('tab', { name: 'Branding' }).click();
+  // 3 Dec: the event's identity and brand kit are More › Branding on the Show screen.
+  await more('Branding');
   await page.getByLabel('Name', { exact: true }).fill('Community Cup Finals');
   await btn('Save', { exact: true });
   await page.getByRole('heading', { name: 'Community Cup Finals' }).waitFor();
@@ -761,9 +735,7 @@ let failShot = async () => {};
   await btn('Save kit');
   await page.getByRole('button', { name: 'Save kit', disabled: true }).waitFor();
   { const ev = (await call('snapshot')).events.find((e) => e.name === 'Community Cup Finals'); if (ev?.brand?.atk !== '#e8452c') throw new Error('the kit was not saved: ' + JSON.stringify(ev?.brand)); }
-  await page.getByRole('tab', { name: 'Matches' }).click();
-  await page.locator('.ev-match').first().getByRole('button', { name: 'Open' }).click();
-  await page.locator('.crumbs').filter({ hasText: /Community Cup Finals\s*\/\s*Night Owls vs Crimson Five/ }).waitFor();
+  await page.getByRole('heading', { name: 'Community Cup Finals' }).waitFor();
   await shot('match-event');
 
   // Esportra (Stage 2): sign in against the stand-in backend, pick a scheduled match.
@@ -788,8 +760,7 @@ let failShot = async () => {};
   await shot('sync-signed-in');
   // Esportra's tournament shows in Events until one of its matches is opened.
   await rail('Events');
-  await btn('← Events');
-  await page.locator('.ev-card').filter({ hasText: 'Esportra tournament' }).first().click();
+  await page.getByRole('button', { name: 'Open Community Cup', exact: true }).click();
   const paper = page.locator('.ev-match').filter({ hasText: 'Vanguard Esports' }).first();
   await paper.waitFor();
   await shot('matches-with-esportra');
@@ -803,21 +774,29 @@ let failShot = async () => {};
   await callWith("stopCapture");
   for (let i = 0; i < 50 && (await call('snapshot')).gameLocked; i++) await page.waitForTimeout(200);
   await paper.getByRole('button', { name: 'Open' }).click();
-  await page.locator('.tl-name').filter({ hasText: 'Vanguard Esports' }).first().waitFor();
-  await page.locator('[title^="Signed in as"]').first().waitFor(); // the Esportra chip in Ready
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await card('Teams');
+  await page.getByText('Vanguard Esports').first().waitFor();
+  await page.locator('.topbar').getByText('Signed in').first().waitFor(); // the Esportra chip in the top bar
   await shot('readiness-esportra');
-  // Deleting asks first; an event with no match goes at once.
+  // 3 Dec: deleting a show asks first (More › Delete show). A new show is made, deleted, and the Esportra match is opened again.
   await rail('Events');
-  await btn('← Events');
-  await page.getByLabel('New event name').fill('Scratch event');
-  await btn('New event');
-  await page.locator('.ev-card').filter({ hasText: 'Scratch event' }).click();
-  await btn('Delete event');
-  await page.getByRole('group', { name: 'Delete Scratch event?' }).waitFor();
+  await page.getByRole('button', { name: 'New show' }).first().click();
+  await page.getByRole('dialog', { name: 'New show' }).waitFor();
+  await page.getByLabel('Show name').fill('Scratch show');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('heading', { name: 'Scratch show' }).waitFor();
+  await page.getByRole('button', { name: /^More/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete show' }).click();
+  await page.getByRole('group', { name: 'Delete this show?' }).waitFor();
   await shot('delete-event-confirm');
-  await page.getByRole('group', { name: 'Delete Scratch event?' }).getByRole('button', { name: 'Delete' }).click();
-  await page.locator('.ev-card').filter({ hasText: 'Scratch event' }).waitFor({ state: 'detached' });
+  await page.getByRole('group', { name: 'Delete this show?' }).getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('heading', { name: 'Shows', exact: true }).waitFor();
+  await page.locator('button.show-card').filter({ hasText: 'Scratch show' }).waitFor({ state: 'detached' });
   await shot('events');
+  await page.getByRole('button', { name: 'Open Community Cup', exact: true }).click();
+  await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  await page.locator('select').filter({ hasText: 'Vanguard' }).first().selectOption({ label: await page.locator('option', { hasText: 'Vanguard' }).first().innerText() }).catch(() => {});
 
   // Observer and player PCs (Stage 3): allow joining, then act as the capture-only PC against ourselves.
   await step('Player PCs and cameras');
@@ -846,7 +825,7 @@ let failShot = async () => {};
   if ((await detected.innerText()).includes('Juno')) throw new Error('a player name was shown before pairing');
   await shot('devices-detected');
   // The match starts: the observer's game lists its ten players and the PC pairs with its seat by itself.
-  await fetch(`http://127.0.0.1:5399/api/${roomCode}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(board) });
+  await fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${roomCode}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(board) });
   await page.locator('.seat.live').filter({ hasText: 'JUNO' }).or(page.locator('.seat.live').filter({ hasText: 'Juno' })).first().waitFor();
   await page.getByText(/Player PCs · 1 of 10 checked in/).waitFor();
   await page.locator('.seat').filter({ hasText: 'JUNO-PC' }).waitFor();
@@ -895,7 +874,8 @@ let failShot = async () => {};
   await page.keyboard.press('Escape');
 
   // Help: the manual by situation, with this PC's keys; Save as PDF prints the same source.
-  await page.locator('nav.rail').getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('button', { name: 'Help and keyboard shortcuts' }).click(); // 3 Dec: Help is the top bar's ?, then Open the manual
+  await page.getByRole('button', { name: 'Open the manual' }).click();
   await page.getByRole('heading', { name: 'Running a show' }).waitFor();
   await page.getByRole('button', { name: 'When something breaks' }).click();
   await page.getByText(/A player PC drops/).waitFor();
@@ -959,6 +939,93 @@ let failShot = async () => {};
   await page.locator('.settings-nav a', { hasText: 'Keyboard' }).click();
   await page.locator('.settings-nav a[aria-current="true"]', { hasText: 'Keyboard' }).waitFor();
   await shot('settings-nav');
+
+  // S6: Next map after a map ends, Next match once the series is won, and a Valorant and a PUBG MOBILE show on the same day.
+  {
+    const unlocked = async () => { for (let i = 0; i < 60 && (await call('snapshot')).gameLocked; i++) await page.waitForTimeout(200); };
+    await callWith('testRound', ['stop']);
+    await callWith('stopCapture');
+    await unlocked();
+    for (const close of await page.locator('.toast button').all()) await close.click().catch(() => {});
+    await call('newShow', { game: 'valorant', name: 'Night Cup' });
+    const cup = await call('snapshot');
+    const firstId = cup.match.id;
+    const eventId = cup.event.id;
+    await call('createMatch', { bestOf: 3, eventId, template: 'standard', teams: [{ name: 'Iron Wolves', tag: 'IRW', color: '#94a3b8', logo: '' }, { name: 'Solar Drift', tag: 'SOL', color: '#f59e0b', logo: '' }], players: [[], []] });
+    await call('selectMatch', firstId);
+    // Game data stays off while the maps are played in through the engine (the dev host's simulated capture would replay its own match over them).
+    await rail('Live');
+    const room = (await call('snapshot')).match.code;
+    const ingest = (body) => fetch(`http://127.0.0.1:${ENGINE_PORT}/api/${room}/ingest/valorant`, { method: 'POST', headers: { 'X-Esportra-Key': 'dev-host-key-0123456789abcdef', 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const score = (a, b) => ingest([{ info: { match_info: { match_score: JSON.stringify({ team_0: a, team_1: b }) } }, feature: 'match_info' }]);
+    const playTo = async (a, b) => { for (let i = 1; i <= Math.max(a, b); i++) { await score(Math.min(i, a), Math.min(i, b)); await page.waitForTimeout(50); } };
+    const next = page.getByRole('region', { name: 'Next', exact: true });
+    await score(0, 0);
+    await page.waitForTimeout(600);
+    if (await next.count()) throw new Error('Next shows before any map has ended');
+    // Map 1 ends 13-9: Next map. Pressing it takes any full-screen graphic off; records and series stay.
+    await playTo(13, 9);
+    await ingest([{ events: [{ name: 'match_end', data: '' }] }]);
+    await next.getByRole('button', { name: /^Next map/ }).waitFor();
+    await next.getByText(/Team A lead 1–0/).waitFor();
+    await next.getByText(/Map 2/).waitFor();
+    await shot('live-next-map');
+    await next.getByRole('button', { name: /^Next map/ }).click();
+    await page.getByText(/Next map · Map 2/).first().waitFor();
+    { const st = await call('snapshot'); if (st.mapRecords.maps.length !== 1 || st.readout.series[0] !== 1) throw new Error('Next map lost the map record or the series: ' + JSON.stringify([st.mapRecords.maps, st.readout.series])); }
+    // Map 2 begins (the card goes), then Night Owls win it 13-5: the series is over, Next match is the event's other match.
+    await ingest([{ events: [{ name: 'match_start', data: '' }] }]);
+    await score(0, 0);
+    await next.waitFor({ state: 'detached' });
+    await playTo(13, 5);
+    await ingest([{ events: [{ name: 'match_end', data: '' }] }]);
+    await next.getByText(/Team A win 2–0/).waitFor();
+    const go = next.getByRole('button', { name: /^Next match/ });
+    await go.getByText(/Iron Wolves vs Solar Drift/).waitFor();
+    // Game data starts, so switching match is refused: the button says so and nothing moves.
+    await call('startCapture', { consent: true });
+    await page.waitForFunction(() => document.querySelector('.next-game .next-go')?.disabled === true, null, { timeout: 8000 }).catch(() => { throw new Error('Next match must wait while game data runs'); });
+    await next.getByText(/Stop game data first/).waitFor();
+    await shot('live-next-match');
+    await callWith('stopCapture');
+    await unlocked();
+    await go.waitFor();
+    await page.waitForFunction(() => !document.querySelector('.next-game .next-go[disabled]'));
+    await go.click();
+    await page.getByText('Iron Wolves vs Solar Drift').first().waitFor();
+    if ((await call('snapshot')).match.teams[0].name !== 'Iron Wolves') throw new Error('Next match did not select the next match');
+    // Nothing was lost: the first match is as it was left, series won, both maps kept.
+    await call('selectMatch', firstId);
+    { const st = await call('snapshot'); if (st.mapRecords.maps.length !== 2 || !st.match.finishedAt) throw new Error('Next match lost records of the first match: ' + JSON.stringify(st.mapRecords.maps)); }
+    // A PUBG MOBILE show on the same day. Opening it switches the game (nothing is live) and each show remembers where it was.
+    await call('newShow', { game: 'pubgm', name: 'Night Lobby' });
+    { const st = await call('snapshot'); if (st.game.id !== 'pubgm' || !st.selectedLobbyId) throw new Error('New PUBG MOBILE show did not open'); }
+    await rail('Shows');
+    const cards = page.locator('button.show-card');
+    await cards.filter({ hasText: 'Night Cup' }).getByText('Valorant', { exact: true }).waitFor();
+    await cards.filter({ hasText: 'Night Lobby' }).getByText('PUBG MOBILE', { exact: true }).waitFor();
+    await shot('shows-both-games');
+    await page.getByRole('button', { name: 'Open Night Cup', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+    { const st = await call('snapshot'); if (st.game.id !== 'valorant') throw new Error('Opening a Valorant show did not switch the game'); if (st.match.id !== firstId) throw new Error('Night Cup did not resume on the match it was left on (the finished first match), got ' + st.match.title); }
+    // While game data runs, the other game's show says so.
+    await call('startCapture', { consent: true });
+    await rail('Shows');
+    await page.getByRole('button', { name: 'Open Night Lobby', exact: true }).click();
+    await page.getByText('Stop game data first: this show is for another game.').first().waitFor();
+    if ((await call('snapshot')).game.id !== 'valorant') throw new Error('the game switched while game data ran');
+    await callWith('stopCapture');
+    await unlocked();
+    for (const close of await page.locator('.toast button').all()) await close.click().catch(() => {});
+    await page.getByRole('button', { name: 'Open Night Lobby', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+    if ((await call('snapshot')).game.id !== 'pubgm') throw new Error('Opening a PUBG MOBILE show did not switch the game back');
+    await shot('show-pubg-again');
+    // Back to Valorant for the laptop pages below.
+    await rail('Shows');
+    await page.getByRole('button', { name: 'Open Night Cup', exact: true }).click();
+    await page.getByRole('group', { name: 'Show steps' }).waitFor();
+  }
 
   // A laptop screen: every main page at 1280x800.
   await page.setViewportSize({ width: 1280, height: 800 });

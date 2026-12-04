@@ -6,7 +6,8 @@ import type { LibPlayer, LibTeam } from '../../shared/api.ts';
 import { air } from '../bridge.ts';
 import type { PageProps } from '../App.tsx';
 import { LibPlayerEditor, LibTeamEditor } from '../components/TeamEditors.tsx';
-import { Face, TeamMark } from './MatchWorkspace.tsx';
+import { useAddTeams } from '../components/br-prep/AddTeams.tsx';
+import { Face, TeamMark } from '../components/MatchPanels.tsx';
 
 type Filter = 'teams' | 'players';
 
@@ -17,6 +18,9 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
   const [pending, setPending] = useState<string | null>(null);
   const [teamEdit, setTeamEdit] = useState<LibTeam | 'new' | null>(null);
   const [playerEdit, setPlayerEdit] = useState<{ player: LibPlayer | null; teamId?: string | null } | null>(null);
+  const add = useAddTeams(s, run);
+  // Quick team and Add from a list write the in-game name as the game shows it (lobby games); Valorant needs Riot IDs.
+  const byHand = s.game?.shape === 'lobby';
   const [query, setQuery] = useState('');
   const [teamChip, setTeamChip] = useState<string>('all');
   const { teams, players } = s.library;
@@ -30,9 +34,10 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
         <div><h1 className="title-lg">Teams/Players</h1><p className="muted">Add them once; every match not yet finished follows your changes.</p></div>
         <div className="row-gap">
           <div className="seg" role="tablist" aria-label="Show">
-            <button role="tab" aria-selected={filter === 'teams'} aria-pressed={filter === 'teams'} onClick={() => setFilter('teams')}>Teams</button>
-            <button role="tab" aria-selected={filter === 'players'} aria-pressed={filter === 'players'} onClick={() => setFilter('players')}>Players</button>
+            <button role="tab" aria-selected={filter === 'teams'} onClick={() => setFilter('teams')}>Teams</button>
+            <button role="tab" aria-selected={filter === 'players'} onClick={() => setFilter('players')}>Players</button>
           </div>
+          {byHand && <><button className="btn" onClick={add.quick}>Quick team</button><button className="btn" onClick={add.list}>Add from a list</button></>}
           {filter === 'teams' ? <button className="btn primary" onClick={() => setTeamEdit('new')}>Add team</button> : <button className="btn primary" onClick={() => setPlayerEdit({ player: null, teamId: teamChip !== 'all' && teamChip !== 'none' ? teamChip : null })}>Add player</button>}
         </div>
       </div>
@@ -69,7 +74,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
                   <div key={p.id} className="li tp-player">
                     <Face s={s} photo={p.photo} name={p.name} size={34} />
                     <b>{p.name}</b>
-                    <span className="mono faint t-xs">{riotLabel(p)}</span>
+                    <span className="mono faint t-xs">{s.game?.shape === 'lobby' ? <>{p.gameId || '—'} · {p.uid ? p.uid : <span className="warn-text">No UID</span>}</> : riotLabel(p)}</span>
                     <span className="muted t-sm">{p.role || '—'}</span>
                     <span className="row-gap">
                       <button className="btn quiet small" onClick={() => setPlayerEdit({ player: p })}>Edit</button>
@@ -78,7 +83,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
                   </div>
                 ))}
               </div>
-              <span className="faint t-xs">The Riot ID links the player to the game. Photos show on player cards and lower thirds.</span>
+              <span className="faint t-xs">{s.game?.shape === 'lobby' ? 'The in-game name links the player to the game. Photos show on the squad graphics; without one, a grey player shadow.' : 'The Riot ID links the player to the game. Photos show on player cards and lower thirds.'}</span>
             </section>
           )}
         </div>
@@ -99,7 +104,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
               <div key={p.id} className="li tp-row">
                 <Face s={s} photo={p.photo} name={p.name} size={34} />
                 <b>{p.name}</b>
-                <span className="mono faint t-xs">{riotLabel(p)}</span>
+                <span className="mono faint t-xs">{s.game?.shape === 'lobby' ? <>{p.gameId || '—'} · {p.uid ? p.uid : <span className="warn-text">No UID</span>}</> : riotLabel(p)}</span>
                 <span className="muted t-sm">{p.role || '—'}</span>
                 <select className="cell" aria-label={`Team of ${p.name}`} value={p.teamId ?? ''} onChange={(e) => void run(() => air.savePlayer({ ...p, teamId: e.target.value || null }))}>
                   <option value="">No team</option>
@@ -114,6 +119,7 @@ export function TeamsScreen({ s, run }: Pick<PageProps, 's' | 'run'>) {
       )}
 
       {teamEdit && <LibTeamEditor s={s} run={run} team={teamEdit === 'new' ? null : teamEdit} close={() => setTeamEdit(null)} onSaved={(name) => { setChosen(null); setPending(name.trim()); }} />}
+      {add.drawers}
       {playerEdit && <LibPlayerEditor s={s} run={run} player={playerEdit.player} teamId={playerEdit.teamId} close={() => setPlayerEdit(null)} />}
     </div>
   );

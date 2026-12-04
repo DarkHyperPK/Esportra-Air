@@ -18,6 +18,7 @@ import { LiveSources } from '../components/LiveSources.tsx';
 import { GraphicDetail, GraphicList, LiveBoard, MatchBar, PauseHint, ResultsCard, panelItems, phasesWith, type Phase } from '../components/ControlPanel.tsx';
 import type { PageProps } from '../App.tsx';
 import { MatchData } from '../components/MatchData.tsx';
+import { NextGameCard } from '../components/NextGame.tsx';
 
 /** Runs what a key or moment means (the same call the main process makes for keys over the game). */
 const runCommand = (run: PageProps['run'], cmd: KeyCommand) => {
@@ -269,7 +270,7 @@ export function ConsoleScreen({ s, run, go, openFix, openCasters }: PageProps) {
 
   return (
     <div className="cp">
-      {!s.match && <div className="notice">No match selected. <button className="btn fix" onClick={() => go('ready')}>Choose a match</button></div>}
+      {!s.match && <div className="notice">No match selected. <button className="btn fix" onClick={() => go('event')}>Choose a show</button></div>}
       <MatchBar s={s} run={run} openFix={openFix} openMatch={() => setMatchDrawer(true)} openSources={() => setSources(true)} />
       {s.match && s.mapStopped && (
         <div className="card warn stack" role="alert" style={{ gap: 8, padding: 14 }}>
@@ -309,6 +310,7 @@ export function ConsoleScreen({ s, run, go, openFix, openCasters }: PageProps) {
         </div>
         <aside className="stack cp-right">
           <PauseHint s={s} run={run} />
+          <NextGameCard s={s} run={run} />
           {s.match && <OnAirMonitor s={s} image={frame?.pgm ?? null} />}
           {cuedZone}
           <ResultsCard s={s} run={run} />

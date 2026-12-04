@@ -135,8 +135,8 @@ test('quick match to live: engine context, OBS install, checks and triggers', { 
     const snap = production.snapshot();
     assert.equal(snap.obs.installed, true);
     // Drift: someone deletes Air's HUD source inside its scene in OBS. Air notices, and Rebuild puts it back.
-    { const gp = obsServer.scenes.get('ESPORTRA · Gameplay')!;
-      obsServer.scenes.set('ESPORTRA · Gameplay', gp.filter((i) => i.sourceName !== 'ESPORTRA · In-game HUD'));
+    { const gp = obsServer.scenes.get('ESPORTRA · Live')!;
+      obsServer.scenes.set('ESPORTRA · Live', gp.filter((i) => i.sourceName !== 'ESPORTRA · In-game HUD'));
       await obs.refresh();
       const drifted = production.snapshot();
       assert.equal(drifted.obs.installed, false, 'a missing Air source means the scenes are not complete');
@@ -146,31 +146,29 @@ test('quick match to live: engine context, OBS install, checks and triggers', { 
       assert.equal(check.action?.label, 'Rebuild');
       await production.installGraphics();
       assert.equal(production.snapshot().obs.installed, true, 'Rebuild puts it back'); }
-    assert.ok(obsServer.scenes.has('ESPORTRA · Gameplay') && obsServer.scenes.has('ESPORTRA · Break') && obsServer.scenes.has('ESPORTRA · Desk'), 'scenes carry the ESPORTRA names');
+    assert.deepEqual([...obsServer.scenes.keys()].filter((n) => n.startsWith('ESPORTRA')).sort(), ['ESPORTRA · Break', 'ESPORTRA · Full screen', 'ESPORTRA · Live'], 'exactly the three Standard scenes carry the ESPORTRA names');
     assert.equal(obsServer.inputs.get('ESPORTRA · In-game HUD')!.settings.url, `http://127.0.0.1:${port}/o/${ingameOutput}`);
     const video = obsServer.scenes.get('ESPORTRA · Break')!.find((i) => i.sourceName === 'ESPORTRA · Sponsor video · Acme');
     assert.ok(video && video.enabled === false, 'the sponsor video waits hidden in the Break scene');
     assert.equal(obsServer.inputs.get('ESPORTRA · Sponsor video · Acme')!.inputKind, 'ffmpeg_source');
-    // Over-the-game graphics also sit over the desk cameras; the break frame's two windows have slots.
-    assert.ok(obsServer.scenes.get('ESPORTRA · Desk')!.some((i) => i.sourceName === 'ESPORTRA · Full screen over desk'), 'the host is over the desk');
-    assert.ok(!obsServer.scenes.has('ESPORTRA · Break window 1'), 'classic break: no Break windows are added to OBS');
-    assert.ok(!snap.obs.scenes.find((x) => x.key === 'holding')!.slots.length, 'classic break: the windows ask for nothing');
     await assert.rejects(production.updateSetup({ look: { timer: { dx: 999, width: 160, plate: '#17181e' } } }), /up to 200 pixels/);
     await assert.rejects(production.updateSetup({ look: { pause: 'sideways' as never } }), /pause panel, the box or the bar/);
     await production.updateSetup({ look: { break: 'frame', timer: { dx: 6, width: 150, plate: '#1a1b20' } } });
     assert.equal(production.setup.screens.find((x) => x.id === 'holding')!.overlay, 'break-frame', 'the Break screen shows the frame');
-    assert.equal(production.snapshot().obs.scenes.find((x) => x.key === 'holding')!.slots.length, 2, 'frame: both windows want a source');
-    assert.equal(production.snapshot().obs.installed, false, 'the frame needs its two windows in OBS');
-    await production.installGraphics();
-    assert.ok(obsServer.scenes.has('ESPORTRA · Break window 1') && obsServer.scenes.has('ESPORTRA · Break window 2'), 'Add for me adds the windows for the frame');
+    assert.equal(production.snapshot().obs.installed, true, 'the frame asks nothing more of OBS: no windows in the Standard template');
     assert.deepEqual((await engine.client.get<any>(`/api/${match.code}`)).state.layout.timerWindow, { dx: 6, width: 150, plate: '#1a1b20' }, 'the scorebug lines up with the game timer');
     await production.updateSetup({ look: { break: 'classic', timer: { dx: 0, width: 160, plate: '#17181e' } } });
     assert.ok(Array.isArray((await engine.client.get<any>(`/api/${match.code}`)).state.schedule), "today's schedule is in the room");
-    assert.deepEqual(snap.obs.scenes.map((x) => [x.key, x.inObs]), [['holding', true], ['gameplay', true], ['fullscreen', true], ['replay', true], ['casters', true]]);
-    assert.deepEqual(snap.obs.scenes.find((x) => x.key === 'casters')!.slots, [], 'no talent has a camera, so no empty camera holders are added');
-    assert.deepEqual(snap.obs.scenes.find((x) => x.key === 'gameplay')!.slots.map((x) => [x.id, x.source]), [['game', null]], 'Game feed waits for the crew’s capture');
-    await production.useSlotSource('game', 'Game Capture');
-    assert.equal(production.snapshot().obs.scenes.find((x) => x.key === 'gameplay')!.slots[0]!.source, 'Game Capture');
+    assert.deepEqual(snap.obs.scenes.map((x) => [x.key, x.inObs]), [['live', true], ['fullscreen', true], ['break', true]]);
+    // The game picture: the producer picks an existing OBS capture input; Air places it at the bottom of Live.
+    assert.deepEqual(snap.obs.capture, { picked: null, state: 'none' }, 'nothing picked yet: the scenes are built, a chip asks for the pick');
+    assert.deepEqual(snap.obs.captures.map((x) => x.name), ['Game Capture']);
+    await production.obsPickCapture('Game Capture');
+    assert.deepEqual(production.snapshot().obs.capture, { picked: 'Game Capture', state: 'ready' });
+    assert.equal(obsServer.scenes.get('ESPORTRA · Live')!.find((i) => i.sourceName === 'Game Capture')!.index, 0, 'the picked input is at the bottom of Live');
+    await production.installGraphics();
+    assert.equal(production.snapshot().obs.installed, true, 'Rebuild keeps the pick');
+    assert.equal(obsServer.scenes.get('ESPORTRA · Live')!.filter((i) => i.sourceName === 'Game Capture').length, 1);
 
     // Graphics only: changes are cued, the cue room shows them, Take puts them on air. OBS is never switched.
     const live = async () => (await engine.client.get<any>(`/api/${match.code}`)).state;

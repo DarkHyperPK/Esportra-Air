@@ -2,7 +2,7 @@
 // Shown until finished; Settings can start it again. Every game-specific line comes from the module.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
-import { GAMES, PROFILES, type GameId, type Profile } from '../../shared/games.ts';
+import { PICKABLE_GAMES, PROFILES, type GameId, type Profile } from '../../shared/games.ts';
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { LOGO } from './ui.tsx';
@@ -113,7 +113,7 @@ export function FirstRun({ s, run }: { s: Snapshot; run: Run }) {
               <h1 className="fr-title">Which game do you produce?</h1>
               <p className="lead">Air sets up that game’s graphics and checks. Switch later from the top bar.</p>
               <div role="radiogroup" aria-label="Game" className="choices">
-                {GAMES.map((g) => (
+                {PICKABLE_GAMES.map((g) => (
                   <Choice key={g.id} name={g.name} detail={g.available ? `Graphics pack: ${g.pack}` : 'Not available yet'} note={g.available ? undefined : 'Coming later'} disabled={!g.available} checked={game === g.id} onPick={() => setGame(g.id)} />
                 ))}
               </div>
