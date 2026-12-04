@@ -234,7 +234,7 @@ export function App() {
       {help && <ShortcutsDialog s={s} close={() => setHelp(false)} manual={() => { setHelp(false); go('help'); }} />}
       {tplEdit && <TemplateEditor key={JSON.stringify(tplEdit)} s={s} run={run} start={tplEdit} close={() => setTplEdit(null)} />}
       {newShowOpen && <NewShowDialog s={s} run={run} close={() => setNewShowOpen(false)} opened={(id) => { if (id) { setPage('event'); setEventView({ id, tab: 'matches' }); } }} />}
-      {goLiveOpen && <GoLiveSheet s={s} run={run} close={() => setGoLiveOpen(false)} openLive={() => { setGoLiveOpen(false); setPage('console'); /* focus goes back to the top bar button on close; Space must Take on Live, not press it again */ setTimeout(() => (document.activeElement as HTMLElement | null)?.blur?.(), 0); }} />}
+      {goLiveOpen && <GoLiveSheet s={s} run={run} close={() => setGoLiveOpen(false)} openCard={(card) => { setGoLiveOpen(false); openPanel(card); }} openLive={() => { setGoLiveOpen(false); setPage('console'); /* focus goes back to the top bar button on close; Space must Take on Live, not press it again */ setTimeout(() => (document.activeElement as HTMLElement | null)?.blur?.(), 0); }} />}
       <Toasts list={toasts} dismiss={dismiss} />
     </div>
   );

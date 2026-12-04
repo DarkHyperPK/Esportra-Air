@@ -41,9 +41,15 @@ export function matchPlayers(m: Match): { known: number; wanted: number } {
   return { known: m.players.reduce((n, l) => n + l.slice(0, 5).filter(riotKnown).length, 0), wanted: 10 };
 }
 
+/** Riot IDs are optional (the game names the players itself): a Valorant side needs only a real team. */
 export function matchTeamsReady(m: Match): boolean {
-  const p = matchPlayers(m);
-  return m.players.every((l) => l.length >= 5) && p.known === p.wanted;
+  return m.teams.every(realTeam);
+}
+
+/** A name someone typed that is not the placeholder a new show starts with. */
+export function realTeam(t: { name: string }): boolean {
+  const n = t.name.trim();
+  return n !== '' && !/^team\s*[ab]$/i.test(n);
 }
 
 /** A lobby's Teams card: teams in, and none of the readiness items that concern teams or players. */
@@ -51,9 +57,9 @@ export function lobbyTeamsState(l: Lobby, s: Pick<Snapshot, 'library' | 'pointsT
   const r = readiness(l, s.library.players, s.pointsTables);
   const players = l.teams.reduce((n, t) => n + t.players.length, 0);
   const missingUid = r.needs.find((x) => x.id === 'no-uid')?.names?.length ?? 0;
-  const blocked = r.needs.some((x) => x.id === 'no-teams' || x.id === 'no-uid' || x.id === 'few-players' || x.id === 'dup-ign');
   const line = !l.teams.length ? 'No teams yet' : `${plural(l.teams.length, 'team')} · ${plural(players, 'player')}${missingUid ? ` · ${missingUid} without a UID` : ''}`;
-  return { ready: l.teams.length > 0 && !blocked, teams: l.teams.length, players, missingUid, line };
+  // Teams in the lobby is all Start show needs; missing UIDs, photos and short squads are notes (the roster check covers them).
+  return { ready: l.teams.length > 0, teams: l.teams.length, players, missingUid, line };
 }
 
 const chip = (tone: Tone, label?: string): { tone: Tone; label: string } => ({ tone, label: label ?? { ready: 'Ready', needs: 'Needs you', idle: 'Not yet', live: 'On air' }[tone] });
@@ -66,22 +72,55 @@ export function firstToArm(l: Lobby): { game: Lobby['games'][number]; armed: boo
   return open ? { game: open, armed: false } : null;
 }
 
+// ── what a show needs before it can start ──
+
+/** One thing that holds Start show back: plain words that say what to do, and the card that fixes it. */
+export interface Blocker { text: string; card: 'teams' | 'connect' }
+
+/**
+ * Producer rule (4 Dec): what is required to start blocks Start show; everything optional (OBS and scenes, the game
+ * picture, autopilot, missing Riot IDs, UIDs and photos, talent, sponsors, branding) never does.
+ * `allow` and `host` are the Go live sheet's choices: the observer PC address matters only when game data is wanted.
+ */
+export function blockersOf(s: Snapshot, choices: { allow?: boolean; host?: string } = {}): Blocker[] {
+  const sub = subjectOf(s);
+  if (!sub) return [];
+  const out: Blocker[] = [];
+  if (s.engine.state !== 'running') out.push({ text: 'The graphics are not running. Restart Air to start them.', card: 'connect' });
+  if (sub.match) {
+    sub.match.teams.forEach((t, i) => { if (!realTeam(t)) out.push({ text: `Pick the team for side ${'AB'[i]} in Teams (it is still ${t.name.trim() ? `“${t.name.trim()}”` : 'empty'}).`, card: 'teams' }); });
+  } else if (sub.lobby) {
+    if (!sub.lobby.teams.length) out.push({ text: 'Add the teams that play this lobby in Teams.', card: 'teams' });
+    if (!firstToArm(sub.lobby)) out.push({ text: 'No match is left to arm. Add a match to this lobby in Teams.', card: 'teams' });
+    const host = (choices.host ?? s.pcob.host ?? '').trim();
+    if (choices.allow && s.pcob.state === 'off' && !host) out.push({ text: 'Enter the observer PC address in Connect to read game data.', card: 'connect' });
+  }
+  return out;
+}
+
+/** Connect: ready while game data runs, Needs you only for a blocker (graphics down, a PC that does not answer); otherwise it waits for Start show. */
+function connectTone(state: string, blocked: Blocker[]): Tone {
+  if (state === 'live' || state === 'waiting') return 'ready';
+  return blocked.some((b) => b.card === 'connect') || state === 'error' ? 'needs' : 'idle';
+}
+
 /** The four cards of a show, with their one-line summaries and status chips. */
 export function cardsOf(s: Snapshot): Card[] {
   const sub = subjectOf(s);
   const on = isOnAir(s);
   const lobbyGame = s.game?.shape === 'lobby';
+  const blocked = blockersOf(s);
   const out: Card[] = [];
   if (!sub) return ['teams', 'setup', 'connect', 'golive'].map((id, i) => ({ id: id as CardId, title: ['Teams', 'Setup', 'Connect', 'Go live'][i]!, line: '', ...chip('idle') }));
   // 1 Teams
   if (sub.lobby) {
     const t = lobbyTeamsState(sub.lobby, s);
-    out.push({ id: 'teams', title: 'Teams', line: t.line, ...chip(t.ready ? 'ready' : 'needs') });
+    out.push({ id: 'teams', title: 'Teams', line: t.line, ...chip(!blocked.some((b) => b.card === 'teams') ? 'ready' : 'needs') });
   } else {
     const m = sub.match!;
-    const ready = matchTeamsReady(m);
+    const ready = !blocked.some((b) => b.card === 'teams');
     const p = matchPlayers(m);
-    out.push({ id: 'teams', title: 'Teams', line: ready ? `${m.teams[0].name} · ${m.teams[1].name}` : `${p.known} of ${p.wanted} players have a Riot ID`, ...chip(ready ? 'ready' : 'needs') });
+    out.push({ id: 'teams', title: 'Teams', line: ready ? `${m.teams[0].name} · ${m.teams[1].name}${p.known < p.wanted ? ` · ${p.known} of ${p.wanted} Riot IDs` : ''}` : 'Pick both teams', ...chip(ready ? 'ready' : 'needs') });
   }
   // 2 Setup: always has a default, so it is never what holds the show back.
   if (sub.lobby) {
@@ -100,34 +139,34 @@ export function cardsOf(s: Snapshot): Card[] {
     const p = s.pcob;
     const missing = s.rosterCheck?.check ? s.rosterCheck.check.rows.length : 0;
     const line = p.state === 'live' ? `Reading${missing ? ` · ${missing} UID missing` : ''}` : p.state === 'waiting' ? 'Connected · waiting for a game' : p.state === 'connecting' ? 'Connecting…' : p.state === 'error' ? 'No answer from the observer PC' : 'Game data off';
-    out.push({ id: 'connect', title: 'Connect', line, ...chip(p.state === 'live' || p.state === 'waiting' ? 'ready' : 'needs') });
+    out.push({ id: 'connect', title: 'Connect', line, ...chip(connectTone(p.state, blocked)) });
   } else {
     const f = s.feed;
     const line = f.state === 'live' ? 'Game data reading' : f.state === 'waiting' ? 'Waiting for the game' : f.state === 'unavailable' ? 'Not available on this PC' : 'Game data off';
-    out.push({ id: 'connect', title: 'Connect', line, ...chip(f.state === 'live' || f.state === 'waiting' ? 'ready' : 'needs') });
+    out.push({ id: 'connect', title: 'Connect', line, ...chip(connectTone(f.state, blocked)) });
   }
   // 4 Go live
   const all = out.slice(0, 3);
-  const readyAll = all.every((c) => c.tone === 'ready');
-  out.push({ id: 'golive', title: 'Go live', line: on ? 'On air' : readyAll ? 'Start the show' : 'After the cards above', ...chip(on ? 'live' : readyAll ? 'ready' : 'idle') });
+  const readyAll = all.every((c) => c.tone !== 'needs');
+  out.push({ id: 'golive', title: 'Go live', line: on ? 'On air' : readyAll ? 'Start the show' : 'Fix the cards above', ...chip(on ? 'live' : readyAll ? 'ready' : 'idle') });
   return out;
 }
 
-/** "2 of 3 ready": the cards before Go live that are ready. */
+/** "2 of 3 ready": the cards before Go live that need nothing from the producer (a card waiting only for Start show counts). */
 export function readyCount(cards: Card[]): { ready: number; total: number } {
   const first = cards.filter((c) => c.id !== 'golive');
-  return { ready: first.filter((c) => c.tone === 'ready').length, total: first.length };
+  return { ready: first.filter((c) => c.tone !== 'needs').length, total: first.length };
 }
 
 // ── the Go live sheet ──
 
 export interface SheetRow { id: 'data' | 'scenes' | 'first' | 'autopilot'; title: string; detail: string; done: boolean; optional?: boolean }
-export interface SheetChoices { allow: boolean; autopilot: boolean }
+export interface SheetChoices { allow: boolean; autopilot: boolean; host?: string }
 
 /** The rows the Go live sheet lists for a show, and whether Start show can be pressed. Nothing here streams or switches a scene. */
-export function sheetOf(s: Snapshot, choices: SheetChoices): { rows: SheetRow[]; canStart: boolean; why: string | null } {
+export function sheetOf(s: Snapshot, choices: SheetChoices): { rows: SheetRow[]; canStart: boolean; blockers: string[]; blockerItems: Blocker[] } {
   const sub = subjectOf(s);
-  if (!sub) return { rows: [], canStart: false, why: 'Open a show first.' };
+  if (!sub) return { rows: [], canStart: false, blockers: ['Open a show first.'], blockerItems: [] };
   const lobbyGame = !!sub.lobby;
   const rows: SheetRow[] = [];
   const reading = isOnAir(s);
@@ -146,13 +185,11 @@ export function sheetOf(s: Snapshot, choices: SheetChoices): { rows: SheetRow[];
     const f = firstToArm(sub.lobby);
     rows.push({ id: 'first', title: 'First match', detail: f ? `Match ${f.game.n}${f.game.map ? ` · ${f.game.map}` : ''}${f.game.startsAt ? ` · ${f.game.startsAt}` : ''}${f.armed ? ' · armed' : ''}` : 'No match left to arm', done: !!f });
   } else {
-    rows.push({ id: 'first', title: 'First match', detail: `${sub.match!.teams[0].name} vs ${sub.match!.teams[1].name}`, done: true });
+    rows.push({ id: 'first', title: 'First match', detail: `${sub.match!.teams[0].name} vs ${sub.match!.teams[1].name}`, done: matchTeamsReady(sub.match!) });
   }
   if (s.control !== 'companion') rows.push({ id: 'autopilot', title: 'Autopilot', optional: true, detail: choices.autopilot ? 'On: graphics go up by themselves, each after a hold' : 'Off: you take every graphic yourself', done: true });
-  const engine = s.engine.state === 'running';
-  const canStart = engine && (!lobbyGame || !!firstToArm(sub.lobby!));
-  const why = !engine ? 'The graphics are not running yet.' : lobbyGame && !firstToArm(sub.lobby!) ? 'This lobby has no match left to play.' : null;
-  return { rows, canStart, why };
+  const blockerItems = blockersOf(s, choices);
+  return { rows, canStart: blockerItems.length === 0, blockers: blockerItems.map((b) => b.text), blockerItems };
 }
 
 /** The top bar's Go live button: what it says. */

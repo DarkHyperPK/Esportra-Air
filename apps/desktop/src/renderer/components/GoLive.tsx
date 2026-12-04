@@ -33,7 +33,7 @@ function Tick({ done }: { done: boolean }) {
   return <span className={`sheet-tick ${done ? 'done' : ''}`} aria-label={done ? 'Done' : 'Not yet'}>{done ? '✓' : ''}</span>;
 }
 
-export function GoLiveSheet({ s, run, close, openLive }: { s: Snapshot; run: Run; close: () => void; openLive: () => void }) {
+export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot; run: Run; close: () => void; openLive: () => void; openCard: (card: 'teams' | 'connect') => void }) {
   const ref = useEscape(close);
   const sub = subjectOf(s);
   const onAir = isOnAir(s);
@@ -44,7 +44,7 @@ export function GoLiveSheet({ s, run, close, openLive }: { s: Snapshot; run: Run
   const [busy, setBusy] = useState(false);
   const [sure, setSure] = useState(false);
   const clock = useOnAirClock(s);
-  const sheet = sheetOf(s, { allow, autopilot });
+  const sheet = sheetOf(s, { allow, autopilot, host });
   const game = s.game?.name ?? '';
 
   const start = async () => {
@@ -107,6 +107,12 @@ export function GoLiveSheet({ s, run, close, openLive }: { s: Snapshot; run: Run
         )}
         {sub && !onAir && (
           <>
+            {sheet.blockerItems.length > 0 && (
+              <div className="notice warn t-sm sheet-blockers" role="status">
+                <b>Before you can start</b>
+                <ul>{sheet.blockerItems.map((b) => <li key={b.text}><button type="button" className="link" onClick={() => openCard(b.card)}>{b.text}</button></li>)}</ul>
+              </div>
+            )}
             <div className="sheet-rows">
               <div className="sheet-row">
                 <Tick done={row('data')?.done ?? false} />
@@ -129,7 +135,6 @@ export function GoLiveSheet({ s, run, close, openLive }: { s: Snapshot; run: Run
                 </div>
               )}
             </div>
-            {sheet.why && <div className="notice warn t-sm" role="status">{sheet.why}</div>}
             <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
             <p className="faint t-xs center">Air never streams or switches scenes.</p>
           </>

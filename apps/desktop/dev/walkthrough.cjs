@@ -135,6 +135,19 @@ let failShot = async () => {};
   await page.getByRole('heading', { name: 'Community Cup' }).waitFor();
   await page.getByRole('group', { name: 'Show steps' }).waitFor();
   await shot('show-screen');
+  // 4 Dec: a new show starts with placeholder teams, so Start show is blocked until real ones are picked. Each blocker opens its card.
+  {
+    await page.locator('.golive-cta').click();
+    const blocked = page.getByRole('dialog', { name: 'Go live' });
+    await blocked.getByText('Before you can start').waitFor();
+    await blocked.getByRole('button', { name: /Pick the team for side A/ }).waitFor();
+    await blocked.getByRole('button', { name: /Pick the team for side B/ }).waitFor();
+    if (!(await blocked.getByRole('button', { name: 'Start show', exact: true }).isDisabled())) throw new Error('Start show must be blocked while a side has no real team');
+    await shot('go-live-blocked');
+    await blocked.getByRole('button', { name: /Pick the team for side A/ }).click();
+    await blocked.waitFor({ state: 'detached' });
+    await page.locator('#show-panel').waitFor();
+  }
   // The match this journey plays: Night Owls against Crimson Five (made-up teams, generated logos), made inside the event.
   {
     const dataUrl = (hex) => `data:image/png;base64,${makePng(hex).toString('base64')}`;
