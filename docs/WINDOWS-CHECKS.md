@@ -40,7 +40,7 @@ Go through this list once on a Windows PC with OBS 30 or later, Overwolf and Val
 - [ ] Take a full-screen graphic, then the same graphic over the game, from Live with Cued and Take.
 - [ ] Rundown autopilot: halftime and the map end put up their graphics by themselves.
 - [ ] Templates: a template on a Rundown row shows on air. A HUD template's entrances play when the scoreboard or a banner appears.
-- [ ] Break: the classic look, then the frame look (put something in `Break window 1/2`). Desk with a template.
+- [ ] Break: the classic look, then the frame look. (Break windows and the Desk scene are no longer built by Air since 3 Dec; the Break frame's two see-through windows and Desk are the crew's own sources in OBS.) Desk graphic with a template, in a browser source.
 - [ ] The brand kit: change Attack and Defence and see the scorebug's sides follow.
 
 ## Esportra match
@@ -66,7 +66,7 @@ Uses Esportra staging (`https://api-staging.esportra.com`), which has the live v
 - [ ] Close map keeps the map's record. With map 2 live, pick map 1's record: Map result (A) and Map breakdown (N) show map 1.
 - [ ] Player of the map and Matchup: pick players and tick stats; the graphic follows.
 - [ ] Champion (J) after the series.
-- [ ] **Go live:** the top-bar button opens one sheet. Nothing starts until you tick Allow game data and press Start show; it never streams, records or switches a scene. Stop show stops game data.
+- [ ] **Go live:** the top-bar button opens one sheet. Nothing starts until you switch Allow on for game data and press Start show (a PUBG MOBILE show also needs the observer PC address there); it never streams, records or switches a scene. Stop show stops game data.
 - [ ] **Next map:** when a map ends, Live shows Next map (the map from the veto). Pressing it takes any full-screen graphic off; the map's record and the series stay.
 - [ ] **Next match:** when the series is won, Live shows Next match (the event's next scheduled match). While game data runs it says Stop game data first; after stopping, it selects the match and the first match keeps its records.
 - [ ] **A Valorant show and a PUBG MOBILE show on the same day:** Shows lists both with their game chip. Opening the other game's show switches the game when nothing is live, and says Stop game data first when something is. Going back lands on the match or lobby you left.
@@ -102,11 +102,11 @@ Needs a licensed tournament with PCOB (PUBG MOBILE's PC observer client), OBS an
 
 **How PCOB reaches Air:**
 - **Turn the API on:** in the PCOB client, click **API Enable** before the game. PCOB then serves its data at `http://<observer PC address>:10086`.
-- **Connect Air:** in Live › Game data, type the observer PC's address (`127.0.0.1` if Air runs on the same PC), tick consent and press Connect. Air reads the data itself; nothing is installed on the observer PC.
+- **Connect Air:** in the Go live sheet, type the observer PC's address (`127.0.0.1` if Air runs on the same PC), switch **Allow** on and press **Start show**. PUBG MOBILE cannot start a show without the observer PC address. Air reads the data itself; nothing is installed on the observer PC.
 - **Network:** both PCs must be on the same network, and the observer PC's Windows Firewall must let port 10086 through.
 
 ### Link and recording
-- [ ] **Connect:** Game data shows Connected. Without the consent tick nothing is read.
+- [ ] **Connect:** Game data shows Connected. With Allow off nothing is read.
 - [ ] **Record:** switch on **Record game data** and keep it on for the whole first show. The file is in `Documents/Esportra Air recordings/`. Send it back; it settles the open PCOB questions.
 
 ### Preparation

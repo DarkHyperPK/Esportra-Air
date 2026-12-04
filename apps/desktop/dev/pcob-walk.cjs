@@ -123,12 +123,13 @@ const TAGS = ['NOW', 'CF5', 'IRP', 'DUNE', 'SFX', 'NTD', 'BHB', 'STW', 'RKS', 'L
   if (SHOTS) { await p.waitForTimeout(500); await p.screenshot({ path: path.join(SHOTS, 'pcob-results.png') }); }
   await p.keyboard.press('Escape');
   // Events › lobby › Rundown: Standard, autopilot on.
-  await p.locator('nav.rail').getByRole('button', { name: 'Events' }).click();
-  await p.locator('.ev-card').first().click();
-  await p.getByRole('tab', { name: 'Lobbies' }).waitFor();
-  await p.getByRole('button', { name: 'Open' }).first().click();
+  // 4 Dec: Events is Shows now; a show opens on its Show screen, and More lists Run sheet, Rundown, Insights.
+  const more = async (item) => { await p.getByRole('button', { name: /^More/ }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); };
+  await p.locator('nav.rail').getByRole('button', { name: 'Shows' }).click();
+  await p.locator('button.show-card').first().click();
+  await p.getByRole('group', { name: 'Show steps' }).waitFor();
   // The run sheet: Day 1 with its matches and their states.
-  await p.getByRole('tab', { name: 'Run sheet' }).waitFor();
+  await more('Run sheet');
   await p.getByLabel('Day 1').getByText('Confirmed', { exact: true }).first().waitFor();
   if (SHOTS) { await p.waitForTimeout(300); await p.screenshot({ path: path.join(SHOTS, 'run-sheet.png'), fullPage: true }); }
   // Start day: the checklist opens (and renders); starting the day is allowed, closing it is refused while Match 2 is open.
@@ -143,12 +144,12 @@ const TAGS = ['NOW', 'CF5', 'IRP', 'DUNE', 'SFX', 'NTD', 'BHB', 'STW', 'RKS', 'L
   if (!(await cd.getByRole('button', { name: 'Close day 1' }).isDisabled())) throw new Error('Close day was allowed with an open match');
   if (SHOTS) { await p.waitForTimeout(400); await p.screenshot({ path: path.join(SHOTS, 'run-closeday.png') }); }
   await p.keyboard.press('Escape');
-  await p.getByRole('tab', { name: 'Rundown' }).click();
+  await more('Rundown');
   await p.getByRole('button', { name: 'Standard', pressed: true }).waitFor();
   if (SHOTS) { await p.waitForTimeout(300); await p.screenshot({ path: path.join(SHOTS, 'pcob-rundown.png'), fullPage: true }); }
   // The same Insights, read-only, from Events › lobby.
-  await p.getByRole('button', { name: 'Insights', exact: true }).click();
-  const ins = p.getByRole('dialog', { name: 'Insights' });
+  await more('Insights');
+  const ins = p.locator('#show-panel'); // 4 Dec: Insights is a panel of the Show screen, not a dialog
   await ins.locator('.ins-tbl').first().waitFor();
   if ((await ins.getByRole('button', { name: /On air/ }).count()) !== 0) throw new Error('Events Insights should be read-only');
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'ins-events.png') });

@@ -298,6 +298,17 @@ let failShot = async () => {};
   await pack.getByRole('option', { name: /Map result/ }).click();
   await page.waitForTimeout(2500);
   await shot('pack-window');
+  // Theatre mode (4 Dec): the same stage made fixed over the window (Full window button; F toggles, Esc closes), not reloaded.
+  await pack.getByRole('button', { name: 'Full window' }).first().click();
+  await page.locator('.hs-theatre').first().waitFor();
+  await page.waitForTimeout(1200);
+  await shot('hud-theatre');
+  const theatreBox = await page.locator('.hs-theatre').first().boundingBox();
+  const vp = page.viewportSize();
+  if (!theatreBox || theatreBox.width < vp.width * 0.9 || theatreBox.height < vp.height * 0.9) throw new Error('theatre mode does not fill the window: ' + JSON.stringify(theatreBox));
+  await page.keyboard.press('Escape');
+  await page.locator('.hs-theatre').first().waitFor({ state: 'detached' });
+  await pack.waitFor();
   // Win probability starts out of the HUD: add it, see it under "In the show", remove it again.
   await pack.getByRole('option', { name: /Win probability/ }).click();
   await pack.getByRole('button', { name: 'Add to the HUD' }).click();

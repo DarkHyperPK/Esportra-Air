@@ -15,18 +15,27 @@ const NAMES = ['NIGHT OWLS','CRIMSON FIVE','IRON PINE','DUNE RUNNERS','SILVER FO
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1500, height: 1000 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message));
   await p.goto(`${H}/?host=${H}`); await p.locator('nav.rail').waitFor();
-  await p.locator('nav.rail').getByRole('button', { name: 'Events' }).click();
-  await p.locator('.ev-card').first().click();
-  await p.getByRole('tab', { name: 'Lobbies' }).waitFor();
-  // 28 Nov: an event without lobbies opens a start screen (Use a stage, Paste a list, Pick teams, Start empty); Lobby name and New lobby
-  // are on the list once a lobby exists. Start empty, then rename and add the teams as before.
-  await p.getByRole('button', { name: 'Choose' }).last().click();
+  // 4 Dec: Shows is the home (the old Events); a show opens on its Show screen with four cards and a More menu.
+  const rail = async (name) => {
+    await p.locator('nav.rail').getByRole('button', { name: name === 'HUD library' || name === 'Graphics studio' ? 'Graphics' : name }).click();
+    if (name === 'HUD library' || name === 'Graphics studio') await p.getByRole('tablist', { name: 'Graphics' }).getByRole('tab', { name }).click();
+  };
+  const more = async (item) => { await p.getByRole('button', { name: /^More/ }).click(); await p.getByRole('menuitem', { name: item, exact: true }).click(); };
+  await rail('Shows');
+  await p.locator('button.show-card').first().click();
+  // An event without lobbies shows the start cards on the Show screen; Start empty makes the lobby (and the four cards),
+  // then Setup renames it and Teams adds the teams.
+  const startEmpty = p.getByRole('button', { name: 'Choose' }).last();
+  await startEmpty.waitFor();
+  await startEmpty.click();
+  await p.getByRole('group', { name: 'Show steps' }).waitFor();
+  await p.locator('button.step-card', { hasText: 'Setup' }).click();
   await p.getByLabel('Lobby name').fill('Group A · Day 2');
   await p.getByLabel('Lobby name').blur();
-  await p.getByRole('tab', { name: /Teams/ }).click();
+  await p.locator('button.step-card', { hasText: 'Teams' }).click();
   for (const n of NAMES) await p.locator('.lb-team').filter({ hasText: n }).locator('input').check();
   await p.getByRole('button', { name: 'Save teams' }).click();
-  await p.getByRole('tab', { name: 'Results' }).click();
+  await more('Results');
   const order = [2, 0, 5, 3, 1, 7, 9, 6, 11, 10, 13, 15, 12, 8, 4, 14];
   const elims = [7, 9, 6, 3, 4, 2, 3, 1, 2, 1, 1, 1, 1, 1, 3, 0];
   for (let place = 1; place <= 16; place++) { const t = NAMES[order[place - 1]]; await p.getByLabel(`${t} place`).fill(String(place)); await p.getByLabel(`${t} elims`).fill(String(elims[place - 1])); }
@@ -51,7 +60,7 @@ const NAMES = ['NIGHT OWLS','CRIMSON FIVE','IRON PINE','DUNE RUNNERS','SILVER FO
   // graphics go on air from Live. The room follows each step.
   const roomNow = async () => { const r = await (await fetch(`http://127.0.0.1:${ENGINE}/api/${l.code}`)).json(); return r.state ?? r; };
   if (await p.getByRole('tab', { name: 'Graphics' }).count()) throw new Error('the lobby page still has a Graphics tab');
-  await p.locator('nav.rail').getByRole('button', { name: /HUD library/ }).click();
+  await rail('HUD library');
   await p.locator('.pack-card').first().click();
   // 28 Nov: three ready-made HUD templates; Preview a card, then Use for this lobby.
   await p.getByRole('button', { name: 'Preview Broadcast Grid' }).click();
@@ -61,7 +70,7 @@ const NAMES = ['NIGHT OWLS','CRIMSON FIVE','IRON PINE','DUNE RUNNERS','SILVER FO
   if (SHOTS) { await p.waitForTimeout(1200); await p.screenshot({ path: require('node:path').join(SHOTS, 'lobby-library.png') }); }
   await p.keyboard.press('Escape');
   // Graphics studio › Event theme: Jungle, own highlight colour, parachutes off; Save puts it on the lobby room.
-  await p.locator('nav.rail').getByRole('button', { name: /Graphics studio/ }).click();
+  await rail('Graphics studio');
   await p.getByRole('tab', { name: 'Event theme' }).click();
   await p.locator('.bt-preset').filter({ hasText: 'Jungle' }).click();
   await p.getByLabel('Highlight').fill('#33ccaa');
