@@ -12,6 +12,7 @@ import type { Match, Screen, Setup } from '../shared/api.ts';
 import { emptyOwned, type Owned } from './scene-build.ts';
 import type { SceneKey } from '../shared/scenes.ts';
 import { validCapturePick } from '../shared/obs-capture.ts';
+import { validSceneSwitch } from '../shared/obs-switch.ts';
 import type { SavedRundown } from './autopilot/rundown.ts';
 import type { SavedEsportra } from './esportra.ts';
 import type { EventInfo } from '../shared/model.ts';
@@ -47,6 +48,8 @@ export interface Saved {
   owned: Owned;
   /** The game picture for ESPORTRA · Live (3 Dec): the name of an existing OBS capture input, remembered per PC. Air never edits that input. */
   obsCapture?: string;
+  /** Shows (by event id) where autopilot switches Air's own OBS scenes (17 Dec, S6). Off by default; absent = off. */
+  sceneSwitch?: Record<string, true>;
   enginePort: number;
   /** The producer's rundown rows, per match (older saves hold edits and are migrated). Whether autopilot is on is never saved. */
   rundown?: Record<string, SavedRundown>;
@@ -292,6 +295,9 @@ export class Store {
     // scenes) still load. What Air recorded for those scenes is kept so Tidy up knows they are Air's; they produce nothing.
     const pick = validCapturePick(this.data.obsCapture);
     if (pick) this.data.obsCapture = pick; else delete this.data.obsCapture;
+    // Autopilot's scene switching is saved per show; older saves have none (off), odd entries are dropped.
+    const sw = validSceneSwitch(this.data.sceneSwitch);
+    if (Object.keys(sw).length) this.data.sceneSwitch = sw; else delete this.data.sceneSwitch;
     // Valorant draws its own killfeed, observer card and minimap; Air no longer offers them.
     for (const k of ['killfeed', 'observed', 'minimap']) delete setup.hud[k];
     // Match v2: game, lineups, event and sponsors live on the match (they used to be production-wide).

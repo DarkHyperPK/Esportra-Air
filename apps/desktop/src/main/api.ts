@@ -221,6 +221,7 @@ export async function dispatch(ctx: ApiContext, method: ApiMethod, args: unknown
     case 'monitor': p.setMonitoring(a[0] === true); return;
     case 'installGraphics': await p.installGraphics(); break;
     case 'obsPickCapture': await p.obsPickCapture(a[0] ?? null); break;
+    case 'obsSceneSwitch': p.obsSceneSwitch(a[0] === true); break;
     case 'obsTidyPlan': return p.obsTidyPlan();
     case 'obsTidy': return p.obsTidy();
     case 'startCapture':

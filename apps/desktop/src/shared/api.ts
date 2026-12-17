@@ -347,6 +347,8 @@ export interface Snapshot {
     captures: import('./obs-capture.ts').CaptureInput[];
     /** The game picture this PC picked (the input's name), and where it stands: none, ready, gone from OBS, or OBS not connected. */
     capture: { picked: string | null; state: import('./obs-capture.ts').CaptureState };
+    /** Autopilot switches Air's own scenes in this show (off unless the producer turned it on; S6). */
+    sceneSwitch: boolean;
     /** Old Air scenes and sources the Standard template does not use (Tidy up removes them after asking). */
     tidy: { scenes: string[]; inputs: string[] };
   };
@@ -746,6 +748,8 @@ export interface AirApi {
   installGraphics(): Promise<Snapshot>;
   /** The game picture: one of OBS's capture inputs by name (null: none). Air only places it in ESPORTRA · Live. */
   obsPickCapture(name: string | null): Promise<Snapshot>;
+  /** "Autopilot switches Air's scenes" for the open show (off by default; Air's three scenes only). */
+  obsSceneSwitch(on: boolean): Promise<Snapshot>;
   /** What Tidy up would remove from OBS now (nothing is changed). */
   obsTidyPlan(): Promise<import('../main/obs-tidy.ts').TidyPlan>;
   /** Removes the old Air scenes and sources, planned again from OBS as it is now. */

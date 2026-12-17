@@ -1903,3 +1903,6 @@ button.rd-thumb { cursor: pointer; }
 .dialog.golive.sheet > .sheet-body > * { flex: none; }
 .dialog.golive.sheet > .sheet-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .dialog.golive.sheet .sheet-start { flex: none; min-height: 46px; }
+
+.mx-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.mx-switch .mx-foot { flex-basis: 100%; }

@@ -102,7 +102,7 @@ export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot
                 ? <span className="row-gap confirm"><span className="t-sm">Stop game data?</span><button className="btn small danger-solid" onClick={() => void stop()}>Stop show</button><button className="btn quiet small" onClick={() => setSure(false)}>Keep going</button></span>
                 : <button className="btn danger" onClick={() => setSure(true)}>Stop show</button>}
             </div>
-            <p className="faint t-xs center">Air never streams or switches scenes. Your stream stays in OBS.</p>
+            <p className="faint t-xs center">Air never streams or records. It switches scenes only if you turn that on (OBS). Your stream stays in OBS.</p>
           </div>
         )}
         {sub && !onAir && (
@@ -139,7 +139,7 @@ export function GoLiveSheet({ s, run, close, openLive, openCard }: { s: Snapshot
             </div>
             <footer className="sheet-foot">
               <button className="btn live big sheet-start" disabled={busy || !sheet.canStart} onClick={() => void start()}>{busy ? 'Starting…' : 'Start show'}</button>
-              <p className="faint t-xs center">Air never streams or switches scenes.</p>
+              <p className="faint t-xs center">Air never streams or records.</p>
             </footer>
           </>
         )}

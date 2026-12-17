@@ -1,7 +1,7 @@
 // OBS and vMix setup (3 Dec redesign, stage S4, approved mocks 11, 11b, 11c). One panel for both: Go live's sheet, the Show
 // screen's Connect card, Live's Sources drawer and Start day all use `ObsSetup`; More › OBS and vMix is `ObsMore`.
 // Air puts the Standard template (Live, Full screen, Break) into OBS for you, with your own game picture at the bottom of
-// Live. It never switches a scene, streams or records. In vMix it only renames and points browser inputs you add once.
+// Live. It never streams or records, and switches a scene only when the producer turns on "Autopilot switches Air's scenes" (S6). In vMix it only renames and points browser inputs you add once.
 import { useEffect, useState } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
 import { CAPTURE_GROUPS, CAPTURE_GROUP_NAME } from '../../shared/obs-capture.ts';
@@ -12,6 +12,7 @@ import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
 import { Help } from './Help.tsx';
+import { Switch } from './Editors.tsx';
 
 type Mixer = 'obs' | 'vmix';
 const KEY = 'air.mixer';
@@ -103,6 +104,18 @@ export function SceneList() {
   );
 }
 
+/** Autopilot switches Air's three scenes (off unless turned on for this show). Never a crew scene, never during your own Take. */
+function SceneSwitch({ s, run }: { s: Snapshot; run: Run }) {
+  const on = s.obs.sceneSwitch;
+  return (
+    <div className="mx-switch">
+      <span className="sheet-ctl"><Switch on={on} label="Autopilot switches Air's scenes" onChange={(v) => void run(() => air.obsSceneSwitch(v))} /><b className="t-sm">Autopilot switches Air's scenes</b></span>
+      <Help label="Autopilot switches Air's scenes">A full-screen graphic is only seen if OBS is on ESPORTRA · Full screen. With this on, autopilot cuts to it when the graphic goes up and back to ESPORTRA · Live after its hold; Starting soon and Break cut to ESPORTRA · Break. It touches only Air's three scenes, does nothing while OBS is on one of yours, and never acts on a graphic you take yourself. Air never streams or records.</Help>
+      <p className="mx-foot">{on ? 'Autopilot cuts between Air’s three scenes. Your own scenes and your own Takes are left alone.' : 'You switch between the scenes in OBS. Turn this on to let autopilot do it for Air’s three.'}</p>
+    </div>
+  );
+}
+
 function ObsSteps({ s, run }: { s: Snapshot; run: Run }) {
   const connected = s.obs.state === 'connected';
   const ready = s.obs.scenes.filter((x) => x.inObs).length;
@@ -121,7 +134,7 @@ function ObsSteps({ s, run }: { s: Snapshot; run: Run }) {
         </Step>
       </div>
       <SceneList />
-      <p className="mx-foot">You switch between them in OBS. Air never switches for you.</p>
+      <SceneSwitch s={s} run={run} />
       <p className="mx-foot">Prefer your own scenes? Copy each source from Rundown or Live › Sources.</p>
     </>
   );

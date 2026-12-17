@@ -262,6 +262,7 @@ export function LobbyLive({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {
           <button className="btn small" title="Points added or taken away, with a reason" onClick={() => setAdjust(true)}>Adjustments{(l.adjustments?.length ?? 0) > 0 ? ` · ${l.adjustments!.length}` : ''}</button>
           <button className="btn small" title="Browser sources, and Air's scenes in OBS" onClick={() => setSources(true)}>Sources · OBS</button>
           <span className="br-auto t-sm" title="Runs the lobby's Rundown (Events › lobby › Rundown) from the game"><Switch on={showOf(l).autopilot} label="Autopilot" onChange={(v) => void run(() => air.lobbyShow(l.id, { autopilot: v }))} />Autopilot</span>
+          {s.obs.sceneSwitch && showOf(l).autopilot && <span className="mx-st ok" title="Autopilot cuts between Air's three OBS scenes"><i className="dot ok" />Autopilot switches scenes</span>}
           {s.lobbyOnAir && <button className="btn small" onClick={() => void run(() => air.lobbyTake(l.id, null))}>Clear full screen</button>}
         </div>
       </div>

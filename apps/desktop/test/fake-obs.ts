@@ -24,6 +24,8 @@ export class FakeObs extends EventEmitter implements ObsSocket {
   replayBuffer: boolean | 'unconfigured' = true;
   password = 'secret';
   requests: string[] = [];
+  /** Every request with its data, in order (autopilot's scene switching is checked against this). */
+  calls: Array<{ request: string; data: any }> = [];
   /** How long a transition takes before the program scene changes (0 = instant). */
   transitionMs = 0;
   private nextId = 1;
@@ -48,6 +50,7 @@ export class FakeObs extends EventEmitter implements ObsSocket {
 
   async call(request: string, data: any = {}): Promise<any> {
     this.requests.push(request);
+    this.calls.push({ request, data });
     switch (request) {
       case 'GetVersion': return { obsVersion: '31.0.0' };
       case 'GetStreamStatus': return { outputActive: this.streaming };
@@ -121,7 +124,10 @@ export class FakeObs extends EventEmitter implements ObsSocket {
         this.preview = data.sceneName;
         this.emit('CurrentPreviewSceneChanged', { sceneName: data.sceneName });
         return {};
-      case 'SetCurrentProgramScene': this.program = data.sceneName; this.emit('CurrentProgramSceneChanged', { sceneName: data.sceneName }); return {};
+      case 'GetCurrentProgramScene': return { currentProgramSceneName: this.program, sceneName: this.program };
+      case 'SetCurrentProgramScene':
+        if (!this.scenes.has(data.sceneName)) throw new Error(`No scene called ${data.sceneName}`);
+        this.program = data.sceneName; this.emit('CurrentProgramSceneChanged', { sceneName: data.sceneName }); return {};
       case 'GetSceneTransitionList': return { currentSceneTransitionName: this.currentTransition, transitions: this.transitions };
       case 'SetCurrentSceneTransition':
         this.currentTransition = data.transitionName;

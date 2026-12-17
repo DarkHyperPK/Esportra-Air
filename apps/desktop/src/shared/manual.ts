@@ -53,7 +53,7 @@ export const MANUAL: ManualSection[] = [
     { steps: ['Watch Next: it says which graphic comes up and when.', 'Press {key:hold} if the desk wants more time; {key:take} when ready.'] },
   ] },
   { id: 'desk', title: 'The desk', blocks: [
-    { p: 'Air does not add a desk scene or camera sources to OBS: put your talent cameras in your own scenes and switch to them yourself; Air never switches scenes.' },
+    { p: 'Air does not add a desk scene or camera sources to OBS: put your talent cameras in your own scenes and switch to them yourself; Air switches scenes only if you turn on Autopilot switches Air’s scenes (Go live › OBS), and then only between its own three.' },
     { steps: ['Show a person’s name with {key:talent}.', 'Read a sponsor with {key:sponsor}; the next sponsor comes up each time.'] },
   ] },
   { id: 'pause', title: 'Technical pause', blocks: [
@@ -83,7 +83,7 @@ export const MANUAL: ManualSection[] = [
     { steps: [
       'Buttons put up full-screen graphics, lower thirds, toasts and pauses, and Take or Clear what is cued.',
       'Triggers react to the game: make a trigger on “event_count changed” with the condition “Last event is …”.',
-      'The in-game HUD runs by itself and is not controlled from Companion. Air never switches scenes; Companion can, if you add that.',
+      'The in-game HUD runs by itself and is not controlled from Companion. Air switches scenes only through the autopilot switch (Go live › OBS); Companion can, if you add that.',
     ] },
   ] },
   { id: 'keyboard', title: 'Keyboard', blocks: [

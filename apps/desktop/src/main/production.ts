@@ -48,6 +48,8 @@ import { gameState } from '../shared/br.ts';
 import { targetMatch } from '../shared/br-run.ts';
 import { PcobRecorder } from './pcob-recorder.ts';
 import { BrAutopilot } from './br-autopilot.ts';
+import { ObsSwitcher } from './obs-switch.ts';
+import { targetOf } from '../shared/obs-switch.ts';
 import { LICENSED_PACKS, assetSrc, type PackStatus } from '../shared/game-assets.ts';
 import { Rehearsal } from './rehearsal.ts';
 import type { EsportraAccount } from './esportra.ts';
@@ -202,6 +204,8 @@ export class Production extends EventEmitter {
   /** vMix's browser inputs pointed at Air's pages (src/main/vmix.ts). */
   readonly vmix: VmixLink;
   readonly brAuto: BrAutopilot;
+  /** Autopilot's opt-in scene switching (17 Dec, S6). */
+  readonly sceneSwitch: ObsSwitcher;
   readonly rehearsal: Rehearsal;
   readonly joinHost: JoinHost;
   readonly link: LinkClient;
@@ -277,10 +281,20 @@ export class Production extends EventEmitter {
       air: (event) => this.pcobRecorder.air(event),
       recording: () => this.pcobRecorder.on,
     });
+    // Autopilot may switch Air's own OBS scenes, only when the show's switch is on (src/main/obs-switch.ts).
+    this.sceneSwitch = new ObsSwitcher({
+      enabled: () => this.sceneSwitchOn(), connected: () => deps.obs.connected, scenes: () => deps.obs.status.scenes,
+      program: () => deps.obs.currentProgramScene(), cut: (scene) => deps.obs.cutToScene(scene), log: (t) => this.log.add(t),
+    });
     // The lobby's Rundown run from the feed (24 Nov): src/main/br-autopilot.ts.
     this.brAuto = new BrAutopilot({
       lobby: () => this.lobbies.selected,
-      take: async (l, screen) => { await this.brGraphics.take(l, screen); this.emit('change'); },
+      take: async (l, screen) => {
+        if (!screen) await this.sceneSwitch.back();
+        await this.brGraphics.take(l, screen);
+        if (screen) await this.sceneSwitch.step(targetOf(screen, undefined, 'lobby'));
+        this.emit('change');
+      },
       log: (t) => this.log.add(t), changed: () => this.emit('change'),
       persist: (lobbyId, p) => { const d = deps.store.data; d.brAutopilot = { ...(d.brAutopilot ?? {}) }; if (p) d.brAutopilot[lobbyId] = p; else delete d.brAutopilot[lobbyId]; deps.store.save(); },
     });
@@ -469,7 +483,13 @@ export class Production extends EventEmitter {
           await this.act('stinger.play', {}, false);
           await new Promise((r) => setTimeout(r, 450));
         }
+        // Back to Live first, then the graphic leaves; a graphic that covers the game is cut to once it is on air.
+        if (id === null) await this.sceneSwitch.back();
         await this.fullscreen(id, id !== null, true, style, template);
+        if (id !== null) {
+          const tpl = template ? this.templates.find((t) => t.id === template && t.graphic.startsWith(`${id}|`)) : undefined;
+          await this.sceneSwitch.step(targetOf(id, tpl ? graphicStyle(tpl.graphic) : style, 'valorant'));
+        }
       },
       templates: () => this.templates,
       showing: () => this.room?.airFullscreen ?? null,
@@ -1302,6 +1322,7 @@ export class Production extends EventEmitter {
     const l = this.lobbies.find(id);
     // The producer's Take wins over whatever autopilot is running.
     this.brAuto.stop();
+    this.sceneSwitch.forget();
     if (this.deps.store.data.selectedLobbyId !== id) await this.lobbies.select(id);
     await this.brGraphics.take(l, screen);
     this.emit('change');
@@ -1630,6 +1651,23 @@ export class Production extends EventEmitter {
     this.deps.store.save();
     // Once the scenes are in OBS the pick goes into Live now (nothing is rebuilt while OBS streams or records).
     if (this.deps.obs.connected && this.snapshot().obs.missingScenes.length === 0) await this.installGraphics().catch(() => {});
+    this.emit('change');
+  }
+
+  /** The event whose show is open (the lobby's for a lobby game, else the match's). */
+  private showEventId() { return (gameOf(this.setup.game)?.shape === 'lobby' ? this.lobbies.selected?.eventId : this.match?.eventId) ?? null; }
+  private sceneSwitchOn() { const id = this.showEventId(); return !!id && this.deps.store.data.sceneSwitch?.[id] === true; }
+
+  /** "Autopilot switches Air's scenes" for the open show: off by default, saved with the show. */
+  obsSceneSwitch(on: boolean) {
+    const id = this.showEventId();
+    if (!id) throw new Error('Open a show first.');
+    const data = this.deps.store.data;
+    const next = { ...(data.sceneSwitch ?? {}) };
+    if (on === true) next[id] = true; else delete next[id];
+    if (Object.keys(next).length) data.sceneSwitch = next; else delete data.sceneSwitch;
+    this.sceneSwitch.forget();
+    this.deps.store.save();
     this.emit('change');
   }
 
@@ -2164,6 +2202,7 @@ export class Production extends EventEmitter {
         replay: { bufferActive: obs.status.replayBufferActive, busy: false },
         installed, missingScenes, missingSources, installError: installed ? null : this.installError, scenes: sceneStatus, sceneNames: obs.status.scenes, captures: obs.status.captures,
         capture: { picked, state: captureState(picked, obs.status.state === 'connected', obs.status.captures) }, tidy,
+        sceneSwitch: this.sceneSwitchOn(),
       },
       outputs,
       testRound: { running: roomStatus?.testRound.running ?? false, startedAt: roomStatus?.testRound.startedAt ?? null, durationMs: roomStatus?.testRound.durationMs ?? 0, speed: roomStatus?.testRound.speed ?? 1, fromMs: roomStatus?.testRound.fromMs ?? 0 },

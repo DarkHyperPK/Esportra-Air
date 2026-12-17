@@ -22,7 +22,8 @@ Go through this list once on a Windows PC with OBS 30 or later, Overwolf and Val
 - [ ] Step 3 **Set up OBS** creates exactly three scenes: `ESPORTRA · Live` (your game picture at the bottom, fitted to 1920×1080, then the in-game HUD, then the graphics over the game), `ESPORTRA · Full screen` and `ESPORTRA · Break`. The chip reads 3 scenes ready. Your capture input is not renamed, edited or removed.
 - [ ] With nothing picked the scenes are still built and the chip says Pick your game capture. Delete the picked input in OBS: Air says it is gone and keeps the rest.
 - [ ] More › OBS and vMix › **Tidy up** (try it on an OBS that has scenes from an older Air: Gameplay, Desk, Replay, Break windows, Desk cameras): it lists them with a count, asks first, and removes only those. Your own scenes and a scene holding your own source stay.
-- [ ] Switch scenes in OBS yourself. Air shows which scene is on air and never switches one itself.
+- [ ] Switch scenes in OBS yourself. Air shows which scene is on air and switches one itself only with "Autopilot switches Air's scenes" on.
+- [ ] Turn on "Autopilot switches Air's scenes" (Go live sheet › OBS), run a rehearsal-free test show with autopilot: a full screen cuts to ESPORTRA · Full screen and back to ESPORTRA · Live after its hold; Starting soon cuts to ESPORTRA · Break. Cut to one of your own scenes first: autopilot must leave it alone. (Real OBS 28+ on Windows, not yet checked.)
 
 ## Game data (Overwolf and Valorant)
 

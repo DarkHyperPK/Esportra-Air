@@ -1,7 +1,8 @@
 // OBS WebSocket (v5): one connection with live status, scene building and screenshots.
 //
-// Air never switches OBS scenes (decision R1): it installs its scenes and sources, reads which scene
-// is on air, takes screenshots for the Live monitors and saves the replay buffer. Status mirrors
+// Air installs its scenes and sources, reads which scene is on air, takes screenshots for the Live monitors and saves
+// the replay buffer. It switches a scene only when the producer turned on "Autopilot switches Air's scenes" (17 Dec,
+// S6; src/main/obs-switch.ts), and then only between its own three. Status mirrors
 // what OBS reports through its events.
 
 import { EventEmitter } from 'node:events';
@@ -255,6 +256,19 @@ export class ObsLink extends EventEmitter {
     } catch {
       return null;
     }
+  }
+
+  /** Where OBS is now, asked of OBS itself (autopilot's scene switching reads it just before every cut). */
+  async currentProgramScene(): Promise<string | null> {
+    if (!this.socket || this.status.state !== 'connected') return null;
+    const r = await this.socket.call('GetCurrentProgramScene');
+    return typeof r?.currentProgramSceneName === 'string' ? r.currentProgramSceneName : null;
+  }
+
+  /** SetCurrentProgramScene: the only scene change Air ever makes, and only for autopilot (src/main/obs-switch.ts). */
+  async cutToScene(sceneName: string): Promise<void> {
+    if (!this.socket || this.status.state !== 'connected') throw new Error('OBS is not connected.');
+    await this.socket.call('SetCurrentProgramScene', { sceneName });
   }
 
   /** The raw socket, for the replay helper. */
