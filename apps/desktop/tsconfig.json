@@ -13,7 +13,7 @@
     "erasableSyntaxOnly": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": ["node", "@overwolf/ow-electron"]
   },
   "include": ["src", "test", "dev", "build.mjs", "vite.config.ts"]
 }
