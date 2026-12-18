@@ -46,6 +46,14 @@ def variant_of(name: str):
     m = re.search(r'(black|white|yellow)', name.lower())
     return m.group(1) if m else None
 
+# Scenes filed under one map ("Maps and Scenes/<map>/..."), so a background can follow the match's map (17 Dec).
+def map_of(rel: str):
+    m = re.search(r'maps and scenes/([^/]+)/', rel.lower())
+    if not m or m.group(1) == 'maps':
+        return None
+    name = re.sub(r'[^a-z ]', '', m.group(1).split(' ')[0])
+    return name if 2 <= len(name) <= 24 else None
+
 def nice_name(path: Path) -> str:
     stem = re.sub(r'@\d+px|\.png$', '', path.stem, flags=re.I)
     stem = re.sub(r'[_]+', ' ', stem).strip()
@@ -85,6 +93,9 @@ def build(game: str, kit: Path, out: Path, version: str):
         v = variant_of(rel) if kind.startswith('logo-') else None
         if v:
             a['variant'] = v
+        m = map_of(rel) if kind == 'wallpaper' else None
+        if m:
+            a['map'] = m
         assets.append(a)
     manifest = {'game': game, 'version': version, 'assets': assets}
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=1))

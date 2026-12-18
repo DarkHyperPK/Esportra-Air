@@ -10,6 +10,7 @@ import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { Switch } from './Editors.tsx';
 import { Help } from './Help.tsx';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
   const show = showOf(lobby);
@@ -36,6 +37,7 @@ export function BrRundown({ run, lobby }: { run: Run; lobby: Lobby }) {
           </div>
         </div>
         <p className="faint t-xs">{BR_PRESET_NAME[show.startedFrom][1]}</p>
+        <FullLookPicker lobby={lobby} run={run} />
       </section>
       <section className="card">
         <div className="card-head"><b>Rundown</b><span className="title-row muted t-sm">One row per graphic<Help label="the Rundown" align="right">Rows marked After the previous one follow the row above them.</Help></span></div>

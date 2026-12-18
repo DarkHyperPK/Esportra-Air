@@ -28,6 +28,7 @@ import { actionFor, isTyping } from '../../shared/keymap.ts';
 import { currentMatch } from '../../shared/br-run.ts';
 import { gameState } from '../../shared/br.ts';
 import { pageHost } from '../../shared/graphics-lan.ts';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 const HUD_ID = 'brhud';
 
@@ -155,6 +156,7 @@ function Detail({ s, run, l, item }: { s: Snapshot; run: Run; l: Lobby; item: It
         <p className="muted t-sm">{BR_SCREEN_WHAT[id]}</p>
         {!l.teams.length && <p className="t-sm">Add the lobby&rsquo;s teams in the show first.</p>}
         {BR_FEED_SCREENS.has(id) && (fed(l) ? <PickRow run={run} l={l} id={id} /> : <p className="t-sm">Comes with the first match saved from the game (connect Game data).</p>)}
+        <FullLookPicker s={s} run={run} label="Look" />
         <div className="row-gap" style={{ flexWrap: 'wrap' }}>
           {looks.length > 0 && (
             <label className="row-gap t-sm">Look

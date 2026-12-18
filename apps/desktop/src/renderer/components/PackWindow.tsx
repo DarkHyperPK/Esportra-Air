@@ -14,6 +14,7 @@ import { brandOfMatch } from './TemplateEditor.tsx';
 import { stageBrand } from '../../shared/hud-stage.ts';
 import { BAND_SCREENS, bandOverlay } from '../../shared/look.ts';
 import { LooksStrip } from './LookPicker.tsx';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 type Filter = 'all' | 'mine' | LibraryGroup;
 
@@ -71,6 +72,7 @@ export function PackWindow({ s, run, close, start }: { s: Snapshot; run: Run; cl
               />
             )}
             {item && <LooksStrip key={item.overlay} s={s} screen={lookScreen(s, item)} />}
+            {item && <FullLookPicker s={s} run={run} label="Full screens" />}
           </div>
           {item && <Details s={s} run={run} item={item} />}
         </div>

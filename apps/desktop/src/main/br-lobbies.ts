@@ -10,6 +10,7 @@ import { currentMatch, dayStandings, isBusy, liveMatch, normalizeLobby, standing
 import { playerTotals, teamTotals, type GameFeed } from '../shared/br-stats.ts';
 import { patchShow, showOf } from '../shared/br-rundown.ts';
 import { gameOf, isCoach, type GameId } from '../shared/games.ts';
+import { NEW_SHOW_LOOK, fullLookOf } from '../shared/look.ts';
 import type { Store } from './store.ts';
 import type { EventJournal } from './event-journal.ts';
 
@@ -95,6 +96,12 @@ export class Lobbies {
     if (this.data.selectedLobbyId === next.id) void this.publish();
   }
 
+  /** The full screens' look of a show's latest lobby, or the Game look for a show with none yet. */
+  private showLook(eventId: string) {
+    const last = this.list().filter((l) => l.eventId === eventId).sort((a, b) => b.createdAt - a.createdAt)[0];
+    return last ? fullLookOf(last.look) : NEW_SHOW_LOOK;
+  }
+
   async create(input: { eventId: string; game: GameId; title?: string; games?: number; maps?: string[] }) {
     const game = gameOf(input.game);
     if (!game || game.shape !== 'lobby') throw new Error('Choose a battle royale game.');
@@ -107,6 +114,9 @@ export class Lobbies {
       title: text(input.title ?? 'Lobby', 60, 'Lobby name'), stage: '', teams: [],
       games: Array.from({ length: count }, (_, i) => ({ n: i + 1, map: text(maps[i] ?? '', 30, 'Map', false) })),
       scoring: structuredClone(SCORING_PRESETS[game.scoring ?? 'pmgc'].scoring), createdAt: Date.now(),
+      // The full screens' look (17 Dec): a lobby added to a show keeps the show's look (its latest lobby's); a new show
+      // starts on the game's own look. Saved lobbies keep theirs (none = current).
+      look: { hud: 'rail', popup: false, templates: {}, full: this.showLook(input.eventId) },
     };
     this.note(lobby, 'lobby.create', { title: lobby.title, game: lobby.game, games: lobby.games.length, teams: [], maps: lobby.games.map((g) => g.map) });
     this.data.lobbies = [...this.list(), normalizeLobby(lobby)];

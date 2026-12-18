@@ -23,7 +23,7 @@ import { devicesView } from '../shared/devices.ts';
 import { DEFAULT_MOMENTS, rebind, validMoments } from '../shared/keymap.ts';
 import { gameName, gameOf, type GameId, type Profile } from '../shared/games.ts';
 import { LIBRARY_ROOM } from '../shared/library.ts';
-import { BAND_SCREENS, lookOf, validLook } from '../shared/look.ts';
+import { BAND_SCREENS, NEW_SHOW_LOOK, fullLookOf, lookOf, validFullLook, validLook } from '../shared/look.ts';
 import { BRAND_KEYS, graphicStyle, validBrand, validTemplate, DEFAULT_BRAND, type BrandKit, type Template } from '../shared/templates.ts';
 import { isOwnScreen, ownScreen, ownScreenId, pngSize, validOwn, type OwnGraphic } from '../shared/own-graphics.ts';
 import { HUD_ROW, defaultSection, type Section } from '../shared/autopilot.ts';
@@ -464,6 +464,7 @@ export class Production extends EventEmitter {
       pause: () => lookOf(this.setup.look).pause,
       setPause: async (p) => { if (lookOf(this.setup.look).pause !== p) await this.updateSetup({ look: { ...lookOf(this.setup.look), pause: p } }); },
       setTheme: async (t) => { if (this.match && this.match.theme !== t) await this.updateMatch(this.match.id, { theme: t }); },
+      setFullLook: async (l) => { if (this.match && fullLookOf(this.match) !== l) await this.updateMatch(this.match.id, { fullLook: l }); },
       log: (text) => this.log.add(text),
     });
     this.cue = new CueDeck({
@@ -752,7 +753,7 @@ export class Production extends EventEmitter {
       airContext: { showId: setup.id, matchId: match.id, source: match.kind },
       teams: match.teams,
       ...engineConfig(match, this.eventOf(match), setup.name),
-      layout: { bannerTheme: match.theme ?? setup.package, minimap: setup.minimap, timerWindow: this.hudTemplate()?.timer ?? lookOf(setup.look).timer, pauseStyle: lookOf(setup.look).pause },
+      layout: { bannerTheme: match.theme ?? setup.package, minimap: setup.minimap, timerWindow: this.hudTemplate()?.timer ?? lookOf(setup.look).timer, pauseStyle: lookOf(setup.look).pause, look: fullLookOf(match) },
       show: { eventBug: setup.hud.eventBug !== false },
     });
     // Templates: the saved looks, the event's brand kit and the HUD's look.
@@ -843,6 +844,7 @@ export class Production extends EventEmitter {
       bestOf: input.bestOf, teams, createdAt: (this.deps.now ?? Date.now)(),
       game: this.requireGame().id, players: [[], []], ...this.carryOver(null), ...(input.eventId ? { eventId: this.requireEvent(input.eventId).id } : {}),
     };
+    match.fullLook = this.showLookOf(match.eventId);
     const data = this.deps.store.data;
     linkMatch(match, this.library);
     data.matches = [match, ...data.matches].slice(0, 50);
@@ -869,6 +871,7 @@ export class Production extends EventEmitter {
       talentOff: input.talentOff ? validOff(input.talentOff, event.talent, 'Talent') : [],
       sponsorsOff: input.sponsorsOff ? validOff(input.sponsorsOff, event.sponsors, 'Sponsors') : [],
       theme: input.theme && BANNER_THEMES.includes(input.theme) ? input.theme : carried.theme,
+      fullLook: this.showLookOf(event.id),
     };
     const data = this.deps.store.data;
     linkMatch(match, this.library);
@@ -914,7 +917,7 @@ export class Production extends EventEmitter {
       if (air.casters.some((c) => c.name)) state.casters = air.casters;
       if (air.sponsors.length) state.sponsors = air.sponsors;
     }
-    state.layout = { ...(state.layout ?? {}), bannerTheme: m?.theme ?? this.setup.package, timerWindow: this.hudTemplate()?.timer ?? lookOf(this.setup.look).timer };
+    state.layout = { ...(state.layout ?? {}), bannerTheme: m?.theme ?? this.setup.package, timerWindow: this.hudTemplate()?.timer ?? lookOf(this.setup.look).timer, look: fullLookOf(m) };
     Object.assign(state, this.templateState(m));
     // A rehearsal is map 1 of this match's own best-of, with nothing played yet.
     if (options.firstMap && m) {
@@ -1014,7 +1017,7 @@ export class Production extends EventEmitter {
   }
 
   /** A new match starts with the event and sponsors of the latest match (of the same tournament, when there is one). */
-  private carryOver(tournamentId: string | null, tournamentName = ''): Pick<Match, 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff' | 'theme'> {
+  private carryOver(tournamentId: string | null, tournamentName = ''): Pick<Match, 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff' | 'theme' | 'fullLook'> {
     const data = this.deps.store.data;
     const list = data.matches;
     const from = (tournamentId && list.find((m) => m.source?.tournamentId === tournamentId)) || (!tournamentId ? list[0] : undefined);
@@ -1023,7 +1026,15 @@ export class Production extends EventEmitter {
       event = newEvent(tournamentName || this.setup.name || 'My event', tournamentId);
       data.events = [...data.events, event];
     }
-    return { eventId: event.id, stage: from?.stage ?? '', talentOff: [], sponsorsOff: [], theme: from?.theme ?? this.setup.package ?? 'broadcast' };
+    // The full screens' look (17 Dec): a match added to a show keeps the show's look (its latest match's; saved before
+    // 17 Dec = current); a new show starts on the Game look.
+    return { eventId: event.id, stage: from?.stage ?? '', talentOff: [], sponsorsOff: [], theme: from?.theme ?? this.setup.package ?? 'broadcast', fullLook: this.showLookOf(event.id) };
+  }
+
+  /** The full screens' look a new match of this event starts with: the event's latest match's, else the Game look. */
+  private showLookOf(eventId: string) {
+    const same = [...this.deps.store.data.matches].sort((a, b) => b.createdAt - a.createdAt).find((m) => m.eventId === eventId);
+    return same ? fullLookOf(same) : NEW_SHOW_LOOK;
   }
 
   /**
@@ -1261,7 +1272,7 @@ export class Production extends EventEmitter {
   lobbyPreview(id: string, theme?: unknown) {
     const l = this.lobbies.find(id);
     const f = this.brGraphics.roomFields(theme === undefined ? l : { ...l, look: { ...BrGraphics.lookOf(l), theme: validTheme(theme) } });
-    return { airPack: f.airPack, airBrTheme: f.airBrTheme, brEmblem: f.brEmblem, brEvent: f.brEvent, brSponsors: f.brSponsors };
+    return { airPack: f.airPack, airBrTheme: f.airBrTheme, brEmblem: f.brEmblem, brEvent: f.brEvent, brSponsors: f.brSponsors, look: (f.layout as { look: string }).look };
   }
   pcobConnect(host: unknown, consent: unknown) {
     if (!this.lobbies.selected) throw new Error('Choose the lobby on the graphics first.');
@@ -1518,6 +1529,7 @@ export class Production extends EventEmitter {
       if (!BANNER_THEMES.includes(patch.theme)) throw new Error('Choose one of the banner styles.');
       match.theme = patch.theme;
     }
+    if (patch.fullLook !== undefined) match.fullLook = validFullLook(patch.fullLook);
     if (patch.bestOf !== undefined && patch.bestOf !== match.bestOf) {
       if (![1, 3, 5].includes(patch.bestOf)) throw new Error('Choose best of 1, 3 or 5.');
       if (match.id === this.match?.id && this.gameLocked()) throw new Error('Stop game data or the test round before changing the best-of.');

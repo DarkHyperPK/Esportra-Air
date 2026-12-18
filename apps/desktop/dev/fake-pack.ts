@@ -45,15 +45,17 @@ export function fakePack(game: string, version = '2026.11') {
  *  The pictures never leave the machine and never go in git. */
 export function localPack(game: string, dir: string, version = '2026.11-local') {
   const files = new Map<string, Buffer>();
-  const list = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).assets as Array<{ id: string; kind: string; name: string; file: string; variant?: string }>;
+  const list = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')).assets as Array<{ id: string; kind: string; name: string; file: string; variant?: string; map?: string }>;
   const assets = list.map((a) => {
     const b = readFileSync(join(dir, a.file));
     const sha = createHash('sha256').update(b).digest('hex');
     files.set(sha, b);
     const ext = b[0] === 0xff ? 'jpg' as const : b[0] === 0x52 ? 'webp' as const : 'png' as const;
     const w = ext === 'png' ? b.readUInt32BE(16) : 1280, h = ext === 'png' ? b.readUInt32BE(20) : 720;
+    // Kit cut-outs are downscaled in a local pack; count them as full size so they rank as standing characters.
+    const scale = a.kind === 'character' && h < 2400 ? 2400 / Math.max(1, h) : 1;
     const file = { sha256: sha, ext, bytes: b.length };
-    return { id: a.id, kind: a.kind, name: a.name, w, h, file, thumb: file, ...(a.variant ? { variant: a.variant } : {}) };
+    return { id: a.id, kind: a.kind, name: a.name, w: Math.round(w * scale), h: Math.round(h * scale), file, thumb: file, ...(a.variant ? { variant: a.variant } : {}), ...(a.map ? { map: a.map } : {}) };
   });
   return { manifest: { game, version, assets }, files };
 }

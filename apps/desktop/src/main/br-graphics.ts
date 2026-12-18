@@ -11,6 +11,7 @@ import type { Lobby, LobbyLook } from '../shared/api.ts';
 import type { GameAsset } from '../shared/game-assets.ts';
 import { packPath } from '../shared/game-assets.ts';
 import { isLobbyGraphic } from '../shared/templates.ts';
+import { fullLookOf, validFullLook } from '../shared/look.ts';
 
 import { BR_PICTURE, BR_SCREENS, BR_THEMES, BR_THEME_COLOURS, DEFAULT_THEME, HUD_LAYOUTS, type BrScreen, type BrTheme } from '../shared/br-screens.ts';
 import type { EventInfo } from '../shared/model.ts';
@@ -33,6 +34,14 @@ export interface BrGraphicsContext {
   persist?: (shown: Record<string, string | null>) => void;
 }
 
+/** A map's key in the pack: its first word, lower case ("Erangel 2.0" and "Erangel" are one map). */
+export const mapKey = (name: string) => name.toLowerCase().trim().split(/[\s_]+/)[0] ?? '';
+/** Characters for the full screens: tall standing cut-outs first (portrait, at least 2400 px), the rest after, in kit order. */
+export function heroFirst<T extends { w: number; h: number }>(list: T[]): T[] {
+  const hero = (a: T) => a.h >= 2400 && a.h >= a.w * 1.25;
+  return [...list.filter(hero), ...list.filter((a) => !hero(a))];
+}
+
 /** The pictures core/br.js reads: logos (white variant first), lists of wallpapers and characters, maps by name. */
 export function packField(game: string, assets: GameAsset[]) {
   const path = (a: GameAsset) => packPath(game, a.file);
@@ -41,14 +50,19 @@ export function packField(game: string, assets: GameAsset[]) {
     return list.find((a) => a.variant === 'white') ?? list[0] ?? null;
   };
   const esports = logo('logo-esports'), ci = logo('logo-ci') ?? logo('logo-game');
+  // The Game look (17 Dec) puts the yellow Esports logo top left, as the kit's own visuals do; the white one otherwise.
+  const yellow = assets.find((a) => a.kind === 'logo-esports' && a.variant === 'yellow');
   const maps: Record<string, string> = {};
-  for (const a of assets.filter((x) => x.kind === 'map')) { const k = a.name.toLowerCase(); if (!maps[k]) maps[k] = path(a); }
+  for (const a of assets.filter((x) => x.kind === 'map')) { const k = mapKey(a.name); if (!maps[k]) maps[k] = path(a); }
+  // Scenes of a map (wallpapers the kit files under one map), so a full screen's background follows the match's map.
+  const scenes: Record<string, string[]> = {};
+  for (const a of assets.filter((x) => x.kind === 'wallpaper' && x.map)) { const k = mapKey(a.map!); (scenes[k] ??= []).length < 4 && scenes[k]!.push(path(a)); }
   return {
-    esports: esports ? path(esports) : '', ci: ci ? path(ci) : '',
-    wallpaper: assets.filter((a) => a.kind === 'wallpaper').slice(0, 8).map(path),
-    character: assets.filter((a) => a.kind === 'character').slice(0, 8).map(path),
+    esports: esports ? path(esports) : '', esportsYellow: yellow ? path(yellow) : '', ci: ci ? path(ci) : '',
+    wallpaper: assets.filter((a) => a.kind === 'wallpaper' && !a.map).slice(0, 8).map(path),
+    character: heroFirst(assets.filter((a) => a.kind === 'character')).slice(0, 12).map(path),
     item: assets.filter((a) => a.kind === 'item').slice(0, 8).map(path),
-    maps,
+    maps, scenes,
   };
 }
 
@@ -101,7 +115,7 @@ export function validLook(v: unknown, templateGraphic: (id: string) => string | 
     if (typeof id !== 'string' || !isLobbyGraphic(graphic) || templateGraphic(id) !== graphic) throw new Error('That look is not for this graphic.');
     templates[graphic] = id;
   }
-  return { hud, popup: x.popup === true, ...(x.hudBrand === true ? { hudBrand: true } : {}), ...(x.markProvisional === true ? { markProvisional: true } : {}), templates, ...(x.theme === undefined ? {} : { theme: validTheme(x.theme) }) };
+  return { hud, popup: x.popup === true, ...(x.hudBrand === true ? { hudBrand: true } : {}), ...(x.markProvisional === true ? { markProvisional: true } : {}), ...(x.full === undefined || x.full === null ? {} : { full: validFullLook(x.full) }), templates, ...(x.theme === undefined ? {} : { theme: validTheme(x.theme) }) };
 }
 
 const TIER_ORDER = { title: 0, partner: 1, supporter: 2 } as const;
@@ -131,7 +145,7 @@ export class BrGraphics {
     const pages = { ...((tpl.airPageTemplates as Record<string, string | null>) ?? {}), brhud: look.templates.brhud ?? null };
     const ev = this.ctx.event?.(l) ?? null;
     return {
-      airPack: packField(l.game, this.ctx.assets(l)), layout: { brHud: look.hud, brHudBrand: look.hudBrand === true }, brPopup: look.popup, brEvent: this.ctx.eventName(l),
+      airPack: packField(l.game, this.ctx.assets(l)), layout: { brHud: look.hud, brHudBrand: look.hudBrand === true, look: fullLookOf(look) }, brPopup: look.popup, brEvent: this.ctx.eventName(l),
       airBrTheme: look.theme ?? DEFAULT_THEME, brEmblem: ev?.logoLight || ev?.logo || '', brSponsors: sponsorsOf(ev), ...tpl, airPageTemplates: pages,
     };
   }

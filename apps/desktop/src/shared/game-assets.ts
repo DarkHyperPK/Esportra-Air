@@ -23,6 +23,8 @@ export interface GameAsset {
   thumb?: PackFile;
   /** Logo variant as the kit names it (black, white, yellow). */
   variant?: string;
+  /** The map a scene picture shows (17 Dec, from the kit's map folders), so a background can follow the match's map. */
+  map?: string;
   /** `kit`: from the game's official pack, unchanged and protected by its rules; `mine`: the producer's own. */
   source: 'kit' | 'mine';
 }
@@ -71,6 +73,7 @@ export function validAsset(input: unknown, source: GameAsset['source']): GameAss
     id: a.id, kind, name, w, h, file: file(a.file, name),
     ...(a.thumb !== undefined ? { thumb: file(a.thumb, `${name} (small)`) } : {}),
     ...(typeof a.variant === 'string' && /^[a-z]{1,16}$/.test(a.variant) ? { variant: a.variant } : {}),
+    ...(typeof a.map === 'string' && /^[a-z0-9 ]{2,24}$/.test(a.map) ? { map: a.map } : {}),
     source,
   };
 }

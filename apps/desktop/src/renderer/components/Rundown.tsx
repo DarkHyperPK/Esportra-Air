@@ -20,6 +20,7 @@ import { CopySourceButton, CopySourcePanel } from './CopySource.tsx';
 import { Switch } from './Editors.tsx';
 import { Help } from './Help.tsx';
 import { browserSource } from '../../shared/browser-source.ts';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 /** The parts of the in-game HUD the producer can switch (the HUD's own `show` flags). */
 const HUD_PARTS: Array<[string, string]> = [
@@ -124,6 +125,7 @@ export function Rundown({ s, run }: { s: Snapshot; run: Run }) {
           )}
         </span>
       </div>
+      <FullLookPicker s={s} run={run} />
       {locked && <p className="notice">Autopilot is running. Choose Run manually on Live to change the Rundown.</p>}
       {SECTIONS.map((sec) => {
         const list = rows.filter((r) => r.section === sec);

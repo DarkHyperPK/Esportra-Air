@@ -15,6 +15,7 @@ import type { Run } from '../App.tsx';
 import { overlayUrl } from './Preview.tsx';
 import { HudStage } from './HudStage.tsx';
 import { ICONS } from './ui.tsx';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 export type Phase = 'pre' | 'ingame' | 'post' | 'lower' | 'extras';
 export const PHASES: Array<[Phase, string]> = [['pre', 'Pre-game'], ['ingame', 'In-game'], ['post', 'Post-game'], ['lower', 'Lower 3rds'], ['extras', 'Extras']];
@@ -165,6 +166,7 @@ export function GraphicDetail({ s, run, item, cycle }: { s: Snapshot; run: Run; 
         ) : <button className="btn small primary" disabled={!item.available} onClick={item.fire}>{item.state === 'onair' ? 'Hide' : 'Show'}</button>}
       </div>
       <div className="body-pad stack" style={{ gap: 12 }}>
+        {screen && <FullLookPicker s={s} run={run} label="Look" />}
         {screen && POST_RECORD.has(screen) && (
           rec?.maps.length ? (
             <div className="row-gap" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>

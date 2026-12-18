@@ -97,6 +97,8 @@ export interface Match {
   sponsorsOff: string[];
   /** The banner style used by this match's graphics. */
   theme: BannerTheme;
+  /** The look of the full screens (17 Dec): the game's own, Esportra's, or the current one; absent (older saves) = current. */
+  fullLook?: import('./look.ts').FullLook;
   /** Set for matches taken from an Esportra tournament. */
   source?: {
     matchId: string; tournamentId: string; tournament: string; scheduledAt: string | null; lineups: [string[], string[]] | null;
@@ -133,7 +135,7 @@ export interface Lobby {
   source?: import('./br.ts').LobbySource;
   createdAt: number;
 }
-export interface LobbyLook { hud: 'rail' | 'grid' | 'strip'; popup: boolean; /** The HUD takes the event's brand colours and logo (28 Nov). */ hudBrand?: boolean; /** Standings graphics count matches that are saved but not confirmed, marked PROVISIONAL (28 Nov). Off by default. */ markProvisional?: boolean; templates: Record<string, string>; theme?: import('./br-screens.ts').BrTheme }
+export interface LobbyLook { hud: 'rail' | 'grid' | 'strip'; popup: boolean; /** The HUD takes the event's brand colours and logo (28 Nov). */ hudBrand?: boolean; /** Standings graphics count matches that are saved but not confirmed, marked PROVISIONAL (28 Nov). Off by default. */ markProvisional?: boolean; /** The full screens' look (17 Dec): game, esportra, or classic (Hot Drop with `theme`); absent = classic. */ full?: import('./look.ts').FullLook; templates: Record<string, string>; theme?: import('./br-screens.ts').BrTheme }
 
 export interface Screen {
   /** Stable id for the screen in Air. */
@@ -490,7 +492,7 @@ export interface NewMatchInput {
   bands?: string[];
 }
 
-export type MatchPatch = Partial<Pick<Match, 'title' | 'players' | 'teams' | 'bestOf' | 'theme' | 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff'>>;
+export type MatchPatch = Partial<Pick<Match, 'title' | 'players' | 'teams' | 'bestOf' | 'theme' | 'fullLook' | 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff'>>;
 
 export interface QuickMatchInput {
   teamA: string;

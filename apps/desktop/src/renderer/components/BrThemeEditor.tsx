@@ -13,6 +13,8 @@ import type { Run } from '../App.tsx';
 import { AssetPicker } from './AssetPicker.tsx';
 import { templatePreviewUrl } from './TemplateEditor.tsx';
 import { HudStage } from './HudStage.tsx';
+import { FullLookPicker } from './FullLookPicker.tsx';
+import { fullLookOf } from '../../shared/look.ts';
 
 const readFile = (file: File) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
@@ -79,6 +81,8 @@ export function BrThemeEditor({ s, run }: { s: Snapshot; run: Run }) {
         <span className="faint t-xs">Sample teams; the colours, pictures and props are this lobby&rsquo;s. Kit pictures need the event&rsquo;s game licence (Game assets).</span>
       </div>
       <aside className="bt-side stack g-3">
+        <FullLookPicker s={s} run={run} />
+        {lobby && fullLookOf(lobby.look) !== 'classic' && <span className="faint t-xs">The theme below (presets, colours and props) dresses the Current look; the {fullLookOf(lobby.look) === 'game' ? 'Game' : 'Esportra'} look keeps its own colours and uses the background and emblem set here.</span>}
         <section className="stack g-2">
           <b className="t-sm">Theme</b>
           <div className="bt-presets">

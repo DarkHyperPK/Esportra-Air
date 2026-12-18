@@ -26,7 +26,7 @@ test('the pack field takes white logos, wallpapers, characters and maps by name'
   assert.deepEqual(f.wallpaper, [`/packs/pubgm/${sha('d')}.png`]);
   assert.deepEqual(f.character, [`/packs/pubgm/${sha('e')}.png`]);
   assert.deepEqual(f.maps, { erangel: `/packs/pubgm/${sha('f')}.png` });
-  assert.deepEqual(packField('pubgm', []), { esports: '', ci: '', wallpaper: [], character: [], item: [], maps: {} });
+  assert.deepEqual(packField('pubgm', []), { esports: '', esportsYellow: '', ci: '', wallpaper: [], character: [], item: [], maps: {}, scenes: {} });
 });
 
 test('a look takes known layouts and only templates made for that graphic', () => {
@@ -54,7 +54,7 @@ test('Take and Clear go to the lobby room with the chosen look', async () => {
   await assert.rejects(g.take(l, 'map-veto'), /lobby graphics/);
   await assert.rejects(g.take(lobby({ teams: [] }), 'br-overall'), /teams first/);
   const f = g.roomFields(l);
-  assert.deepEqual(f.layout, { brHud: 'strip', brHudBrand: false });
+  assert.deepEqual(f.layout, { brHud: 'strip', brHudBrand: false, look: 'classic' });
   assert.equal(f.brPopup, true);
   assert.equal(f.brEvent, 'Cup');
   assert.deepEqual(f.airPageTemplates, { 'holding|full': null, brhud: 'th' });

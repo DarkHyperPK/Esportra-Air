@@ -16,6 +16,7 @@ import { gameOf } from '../../shared/games.ts';
 import type { Run } from '../App.tsx';
 import type { HudLayout } from '../../shared/br-screens.ts';
 import { Help } from './Help.tsx';
+import { showFullLook } from './FullLookPicker.tsx';
 
 export type EditorStart = { id?: string; graphic?: string; from?: Template; returnTo?: string; layout?: HudLayout };
 
@@ -30,7 +31,9 @@ type Rects = Record<string, number[][]>;
 /** The overlay page for a graphic, in preview mode with this match's teams. */
 export function templatePreviewUrl(s: Snapshot, graphic: string, extra: Record<string, string> = {}) {
   const teams = s.match ? JSON.stringify(s.match.teams.map((t, i) => ({ name: t.name, tag: t.tag, players: (s.match!.players[i] ?? []).map((p) => p.name) }))) : '';
-  const q = new URLSearchParams({ preview: '1', screen: '1', ...(teams ? { previewTeams: teams } : {}), ...(graphic === 'full' ? {} : {}), ...extra });
+  // Previews show the open show's full-screen look (17 Dec); the pages read it from ?look=.
+  const look = showFullLook(s)?.look;
+  const q = new URLSearchParams({ preview: '1', screen: '1', ...(teams ? { previewTeams: teams } : {}), ...(look ? { look } : {}), ...extra });
   return `http://127.0.0.1:${s.engine.port}/overlays/${graphicPage(graphic)}.html?${q}`;
 }
 

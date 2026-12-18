@@ -12,6 +12,7 @@ import { StillPreview } from './Preview.tsx';
 import { HudStage } from './HudStage.tsx';
 import { stageBrand } from '../../shared/hud-stage.ts';
 import { openTemplateEditor, templatePreviewUrl } from './TemplateEditor.tsx';
+import { FullLookPicker } from './FullLookPicker.tsx';
 
 const LIST: Array<[string, string]> = BR_SCREENS.map((id): [string, string] => [id, BR_SCREEN_NAME[id]]);
 
@@ -131,6 +132,7 @@ function FullScreens({ s, run, lobby }: { s: Snapshot; run: Run; lobby: Snapshot
       </div>
       <aside className="pack-details">
         <b className="title-sm">{BR_SCREEN_NAME[selected as BrScreen]}</b>
+        <FullLookPicker s={s} run={run} label="Look" />
         <span className="muted t-sm">{BR_SCREEN_WHAT[selected as BrScreen]}</span>
         <dl className="pack-facts">
           <dt>When</dt><dd>{BR_SCREEN_PHASE[selected as BrScreen] === 'pre' ? 'Before a match' : 'After a match'}</dd>

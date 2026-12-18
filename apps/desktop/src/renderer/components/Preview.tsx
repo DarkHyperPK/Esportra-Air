@@ -6,9 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { Snapshot } from '../../shared/api.ts';
 import { LIBRARY_ROOM } from '../../shared/library.ts';
 import { air } from '../bridge.ts';
+import { showFullLook } from './FullLookPicker.tsx';
 
 export function overlayUrl(s: Snapshot, overlay: string, extra: Record<string, string> = {}) {
-  const q = new URLSearchParams({ match: LIBRARY_ROOM, screen: '1', ...extra });
+  // The open show's full-screen look (17 Dec), so previews show what goes on air.
+  const look = showFullLook(s)?.look;
+  const q = new URLSearchParams({ match: LIBRARY_ROOM, screen: '1', ...(look ? { look } : {}), ...extra });
   return `http://127.0.0.1:${s.engine.port}/overlays/${overlay}.html?${q}`;
 }
 
