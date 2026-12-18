@@ -408,14 +408,14 @@ let failShot = async () => {};
   await cta.click();
   const golive = page.getByRole('dialog', { name: 'Go live' });
   await golive.getByText('3 scenes ready').waitFor(); // Air's scenes were set up in the OBS step above
-  await golive.getByRole('switch', { name: 'Autopilot', checked: false }).waitFor(); // off until switched on
+  await golive.getByRole('switch', { name: 'Autopilot', exact: true, checked: false }).waitFor(); // off until switched on
   await golive.getByRole('switch', { name: 'Allow game data', checked: false }).waitFor(); // consent is never pre-ticked
   if ((await call('snapshot')).feed.state !== 'off') throw new Error('opening the Go live sheet started game data');
   await golive.getByRole('switch', { name: 'Allow game data' }).click();
   await shot('go-live');
   await golive.getByRole('button', { name: 'Start show', exact: true }).click();
   await golive.getByRole('button', { name: 'Open Live' }).waitFor();
-  await golive.getByText(/Air never streams or switches scenes/).waitFor();
+  await golive.getByText(/Air never streams or records\. It switches scenes only if you turn that on/).waitFor();
   await shot('go-live-done');
   if (!(await call('snapshot')).obs.scenes.every((x) => x.inObs)) throw new Error('Go live did not put every scene in OBS');
 
