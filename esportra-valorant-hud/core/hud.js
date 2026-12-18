@@ -1402,6 +1402,12 @@
     };
     HUD.on(updateAirPause);
     HUD.subs.push(updateFeedTag); updateFeedTag(HUD.state);
+    // The show's full-screen look (17 Dec): ?look= on the page, else the room's `layout.look`; absent = classic (the
+    // full screens as before). The page carries it as data-look; core/br-im.js draws the PUBG MOBILE full screens in it.
+    const LOOKS = /^(game|esportra|classic)$/;
+    HUD.fullLook = st => (LOOKS.test(Q.get('look') || '') ? Q.get('look') : st && st.layout && LOOKS.test(st.layout.look || '') ? st.layout.look : 'classic');
+    const setLook = st => { const v = HUD.fullLook(st); if (document.body.dataset.look !== v) document.body.dataset.look = v; };
+    HUD.subs.push(setLook); setLook(HUD.state);
     HUD.subs.push((s, opts) => mods.forEach(m => m.update(s, opts))); mods.forEach(m => m.update(HUD.state, {snapshot:true}));
     templates(root, list);
     // A preview inside Air (an iframe) does no work while it is scrolled out of sight: no ticks, no frames and

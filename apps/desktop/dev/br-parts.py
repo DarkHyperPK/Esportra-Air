@@ -144,6 +144,53 @@ G = {
     ('rows.bars', 'Bar tracks', '.fd-pvb'), ('rows.fill', 'Bars', '.fd-pvb i'),
   ], {'header.logo': 'logo-esports', 'footer.ci': 'logo-ci', 'crate': 'item', 'mapcard.picture': 'map'}),
 }
+# The Game and Esportra looks (17 Dec, core/br-im.js): one layer "im" with its layers, on every full screen.
+# They are on the page only in those looks (the parts audit checks each full screen in both).
+IM = [
+  ('im', 'Game and Esportra looks', '.im'), ('im.wall', 'Background picture', '.im-wall'), ('im.map', 'Map pictures', '.im .im-map3d, .im .im-mapimg, .im .im-mth, .im .im-pcart, .im .im-dcart'),
+  ('im.ambient', 'Ambient light', '.im-amb'), ('im.light', 'Light', '.im-lit, .im-burst, .im-maplit, .im-pclt'), ('im.rays', 'Rays', '.im-rays'), ('im.shade', 'Shade', '.im-shade, .im-pcfd, .im-dcfd'),
+  ('im.ghost', 'Ghost word', '.im-ghost', W), ('im.grid', 'Map grid', '.im-mapgrid'), ('im.zones', 'Zones and flight path', '.im-mapfx'), ('im.plane', 'Plane', '.im-planeic'),
+  ('im.figures', 'Players', '.im-fig'), ('im.figure', 'Player pictures', '.im-fig .im-art'), ('im.rim', 'Rim light', '.im-fig .im-rim'), ('im.glow', 'Player glow', '.im-glow'),
+  ('im.silhouette', 'No-picture silhouettes', '.im-sol'),
+  ('im.p1', 'Player 1 picture', '.im-fig.p1 .im-art'), ('im.p2', 'Player 2 picture', '.im-fig.p2 .im-art'), ('im.p3', 'Player 3 picture', '.im-fig.p3 .im-art'), ('im.p4', 'Player 4 picture', '.im-fig.p4 .im-art'),
+  ('im.hero', 'Hero picture', '.im-fig.mvp .im-art, .im-fig.pa .im-art, .im-fig.pb .im-art'),
+  ('im.pod1', 'First place picture', '.im-fig.pod1 .im-art'), ('im.pod2', 'Second place picture', '.im-fig.pod2 .im-art'), ('im.pod3', 'Third place picture', '.im-fig.pod3 .im-art'),
+  ('im.particles', 'Particles', '.im-pt i'), ('im.sweep', 'Light sweep', '.im-sweep'), ('im.vignette', 'Vignette', '.im-vig'), ('im.grain', 'Grain', '.im-grain'), ('im.beams', 'Beams', '.im-beams i'),
+  ('im.top', 'Top bar', '.im-top'), ('im.logo', 'Esports logo', '.im-top .im-klogo'), ('im.wordmark', 'Esportra wordmark', '.im-word'), ('im.sep', 'Top bar line', '.im-top .im-sep'),
+  ('im.event', 'Event line', '.im-ev'), ('im.corner', 'Top right line', '.im-trc .im-cap, .im-live'),
+  ('im.bottom', 'Footer', '.im-bot'), ('im.ci', 'Partner logos (CI)', '.im-ci'), ('im.footlogo', 'Footer Esports logo', '.im-bot .im-klogo'), ('im.footline', 'Footer line', '.im-fl'), ('im.rule', 'Footer rule', '.im-rule'),
+  ('im.presented', 'Presented by', '.im-pl', W), ('im.sponsor', 'Sponsors', '.im-spl, .im-spn'),
+  ('im.marks', 'Game marks', '.im-haz, .im-cnr'),
+  ('im.kicker', 'Kicker', '.im-kick'), ('im.tick', 'Kicker mark', '.im-tick'), ('im.title', 'Title', '.im-h, .im-ww, .im-cd', W), ('im.provisional', 'Provisional tag', '.im-prov', W), ('im.note', 'Waiting note', '.im-none', W),
+  ('im.caps', 'Labels', '.im-cap'), ('im.glass', 'Panels', '.im-glass'),
+  ('im.logos', 'Team logos', '.im-mono'),
+  ('im.count', 'Countdown', '.im-count .d'), ('im.colon', 'Countdown colon', '.im-count .col i'), ('im.wheels', 'Wheels up line', '.im-ss-w'),
+  ('im.lead', 'Leader card', '.im-lead'), ('im.leadname', 'Leader name', '.im-ln b'), ('im.leadvalue', 'Leader numbers', '.im-lv'),
+  ('im.list', 'Match list', '.im-mrow'), ('im.listhead', 'Match list head', '.im-mhd span'), ('im.listno', 'Match numbers', '.im-mrow .no'), ('im.listmap', 'Map names', '.im-mrow .nm'), ('im.listtime', 'Times and winners', '.im-mrow .tm'), ('im.listnext', 'Next word', '.im-mrow .tm em'),
+  ('im.emblem', 'Winner emblem', '.im-emb .im-mono'), ('im.ring', 'Emblem ring', '.im-ring'), ('im.emblemglow', 'Emblem glow', '.im-embglow'),
+  ('im.plates', 'Player plates', '.im-plate'), ('im.platename', 'Player names', '.im-plate .n'), ('im.platevalue', 'Player numbers', '.im-plate .s b'), ('im.platelabel', 'Player labels', '.im-plate .s em'),
+  ('im.names', 'Squad names', '.im-names span'),
+  ('im.band', 'Team band', '.im-bnm'), ('im.bandname', 'Team name', '.im-bnm .x'), ('im.bandtag', 'Team tag', '.im-bnm .tg'), ('im.boxes', 'Number boxes', '.im-bx'), ('im.boxvalue', 'Numbers', '.im-bx b'), ('im.boxlabel', 'Number labels', '.im-bx span'),
+  ('im.cards', 'Cards', '.im-pc, .im-fc, .im-dc'), ('im.cardedge', 'Card edge', '.im-pcedge, .im-dcedge'), ('im.rank', 'Card ranks', '.im-rk'), ('im.cardname', 'Card names', '.im-pci .nm'), ('im.cardpoints', 'Card points', '.im-pci .pts b'), ('im.cardunit', 'Card points word', '.im-pci .pts small'),
+  ('im.cardteam', 'Card teams', '.im-pci .tm'), ('im.cardstats', 'Card numbers', '.im-pci .mini span'), ('im.cardvalue', 'Card number values', '.im-pci .mini b'),
+  ('im.matchpoint', 'Match point', '.im-mp'), ('im.matchpointvalue', 'Match point number', '.im-mp b'),
+  ('im.table', 'Table', '.im-tbl'), ('im.head', 'Column heads', '.im-th span'), ('im.headmark', 'Head mark', '.im-th .sq'), ('im.rows', 'Rows', '.im-tr'), ('im.rowrank', 'Ranks', '.im-tr .r'), ('im.move', 'Place changes', '.im-mv'),
+  ('im.rowname', 'Team names', '.im-tr .n'), ('im.rowmp', 'Match point tags', '.im-tr .n em'), ('im.rowcols', 'Numbers', '.im-tr .c'), ('im.rowtotal', 'Totals', '.im-tr .t'),
+  ('im.bars', 'Bars', '.im-tr .bar'), ('im.barfill', 'Bar fills', '.im-tr .bar i'), ('im.barvalue', 'Bar numbers', '.im-tr .bar b'),
+  ('im.days', 'Match cards', '.im-dc .no'), ('im.tags', 'Status tags', '.im-tag'), ('im.dayname', 'Map names', '.im-dci .nm'), ('im.daytime', 'Times', '.im-dci .tm'), ('im.daywin', 'Winners', '.im-dci .wn'), ('im.daywinword', 'Winner word', '.im-dci .wn small'), ('im.daywinname', 'Winner names', '.im-dci .wn b'),
+  ('im.teams', 'Team tiles', '.im-tc'), ('im.seed', 'Seeds', '.im-tc .seed'), ('im.teamname', 'Team names', '.im-tci b'), ('im.teamline', 'Tags and players', '.im-tci span'),
+  ('im.mvpname', 'Player name', '.im-mvph .im-h'), ('im.mvpteam', 'Player team', '.im-mvt b'), ('im.rating', 'Rating', '.im-rate b'),
+  ('im.stats', 'Stat rows', '.im-srow'), ('im.statlabel', 'Stat labels', '.im-srow .k'), ('im.statvalue', 'Stat values', '.im-srow .v'), ('im.track', 'Stat tracks', '.im-srow .trk'), ('im.fill', 'Stat bars', '.im-srow .f'), ('im.avg', 'Lobby average marks', '.im-srow .avg'), ('im.key', 'Key marks', '.im-skey i'),
+  ('im.vs', 'VS', '.im-vs', W), ('im.pvrows', 'Comparison rows', '.im-pvrow'), ('im.pvvalue', 'Comparison numbers', '.im-pvrow b'), ('im.pvlabel', 'Comparison labels', '.im-pvrow em'), ('im.pvbars', 'Comparison tracks', '.im-pvb'), ('im.pvfill', 'Comparison bars', '.im-pvb i'),
+  ('im.pvname', 'Player names', '.im-pvn b'), ('im.pvteam', 'Player teams', '.im-pvn span'), ('im.pvrating', 'Ratings', '.im-pvn em'),
+  ('im.dropmap', 'Map name', '.im-dropmap'), ('im.legend', 'Legend marks', '.im-legend i'), ('im.legendword', 'Legend words', '.im-legend span'),
+]
+IM_SLOTS = {'im.wall': 'background', 'im.map': 'map', 'im.figure': 'character', 'im.p1': 'character', 'im.p2': 'character', 'im.p3': 'character', 'im.p4': 'character', 'im.hero': 'character',
+            'im.pod1': 'character', 'im.pod2': 'character', 'im.pod3': 'character', 'im.logo': 'logo-esports', 'im.footlogo': 'logo-esports', 'im.ci': 'logo-ci'}
+for g in G:
+  if g.endswith('|full'):
+    G[g] = (G[g][0], G[g][1] + IM, {**G[g][2], **IM_SLOTS})
+
 def ts():
   out = ['// BR PARTS (generated by dev/br-parts.py) ›', '/** Battle royale graphics (22 Nov, core/br.js). */']
   for g, (title, parts, slots) in G.items():

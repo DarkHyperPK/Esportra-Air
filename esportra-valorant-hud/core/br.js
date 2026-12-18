@@ -139,15 +139,18 @@
   /** A layer that rebuilds only when its data changes; it enters once, then morphs in place. */
   function layer(root, cls, render, keyOf, styleOf) {
     const m = E('div', 'mod on br-layer', root), panel = E('div', 'br ' + cls, m);
-    let sig = '';
+    let sig = '', lastLook = '';
     return { update(s) {
-      const k = JSON.stringify(keyOf(s));
+      const look = cls.startsWith('br-full') ? fullLook(s) : 'classic';
+      const k = JSON.stringify(keyOf(s)) + look;
       if (k === sig) return;
-      const first = !sig;
-      sig = k;
+      // A new look is a new graphic: it enters again rather than morphing from the other look's markup.
+      const first = !sig || look !== lastLook;
+      sig = k; lastLook = look;
       const d = data(s);
       m.setAttribute('style', themeStyle(d.th) + (styleOf ? styleOf(s) : ''));
       m.dataset.theme = d.th.name;
+      m.dataset.look = look;
       const html = render(s, d);
       if (first) { panel.innerHTML = html; panel.classList.remove('br-show'); void panel.offsetWidth; panel.classList.add('br-show'); countUp(panel); }
       else HUD.morph(panel, html);
@@ -270,7 +273,16 @@
   }
   const dot = '<i></i>';
   const progress = (done, total) => `<span class="b6-pips">${Array.from({ length: total }, (_, i) => `<i class="${i < done ? 'on' : i === done ? 'nx' : ''}"></i>`).join('')}</span>`;
-  const full = (name, render, keyOf) => { M[name] = root => layer(root, 'br-full ' + name, (s, d) => (d.br ? render(s, d) : ''), keyOf || key); };
+  // The show's full-screen look (17 Dec): the Game and Esportra looks are drawn by core/br-im.js (HUD.brIm), the
+  // current one (classic) here. The in-game HUD never changes with it.
+  const fullLook = s => (HUD.fullLook ? HUD.fullLook(s) : 'classic');
+  const full = (name, render, keyOf) => { M[name] = root => layer(root, 'br-full ' + name, (s, d) => {
+    if (!d.br) return '';
+    const look = fullLook(s);
+    return look !== 'classic' && HUD.brIm && HUD.brIm[name] ? HUD.brIm[name](s, d, look) : render(s, d);
+  }, keyOf || key); };
+  /** What core/br-im.js needs from here to draw the Game and Esportra looks. */
+  HUD.brKit = { esc, pic, photoOk, logoOk, col, team, tc, placePts, elimPts, lastDone, playerOf, packOf, eventName, liveRows, num, PREVIEW, Q };
   const mapCard = (d, name, label) => `<div class="b6-mapc">${slot('b6-mapimg', mapPic(d.pack, name))}<span>${esc(label)}</span></div>`;
 
   /** Tactical map: the map with its grid and edge coordinates, the flight path edge to edge with the plane riding it,

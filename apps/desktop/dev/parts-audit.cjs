@@ -66,13 +66,15 @@ async function audit(page, graphic) {
   let gaps = 0;
   const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
   for (const g of graphics.filter((x) => !only || x === only)) {
-    for (const sample of SAMPLES[g] || ['']) {
-      const q = new URLSearchParams({ preview: '1', screen: '1', ...(sample && g === 'hud' ? { sample } : {}), ...(sample && g !== 'hud' ? { mode: sample } : {}) });
+    // PUBG MOBILE full screens are audited in all three looks: current, Game and Esportra (17 Dec, core/br-im.js).
+    const looks = /^br-.*\|full$/.test(g) ? ['', 'game', 'esportra'] : [''];
+    for (const look of looks) for (const sample of SAMPLES[g] || ['']) {
+      const q = new URLSearchParams({ preview: '1', screen: '1', ...(sample && g === 'hud' ? { sample } : {}), ...(sample && g !== 'hud' ? { mode: sample } : {}), ...(look ? { look } : {}) });
       await page.goto(`${base}${PAGE(g)}.html?${q}`);
       await page.waitForFunction(() => window.HUD_READY, null, { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(1600);
       const r = await audit(page, g);
-      const key = sample ? `${g} (${sample})` : g;
+      const key = (sample ? `${g} (${sample})` : g) + (look ? ` [${look}]` : '');
       report[key] = r;
       gaps += r.missing.length;
       console.log(`${r.missing.length ? '✗' : '✓'} ${key.padEnd(34)} ${r.covered}/${r.leaves} reachable`);

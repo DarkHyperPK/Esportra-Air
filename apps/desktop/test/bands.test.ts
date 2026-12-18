@@ -59,10 +59,20 @@ test('a template applies to every graphic', { skip: !chromium && 'needs Playwrig
       page.off('pageerror', onError);
       assert.deepEqual(errors, [], `${graphic}: no script errors`);
       assert.equal(found.graphic, graphic, `${graphic}: the page knows which graphic it shows`);
-      const share = Object.keys(found.parts).length / GRAPHICS[graphic]!.parts.length;
+      // The Game and Esportra looks' layers ("im", 17 Dec) are on the page only in those looks: checked below.
+      const own = GRAPHICS[graphic]!.parts.filter(([id]) => id !== 'im' && !id.startsWith('im.'));
+      const share = Object.keys(found.parts).filter((id) => id !== 'im' && !id.startsWith('im.')).length / own.length;
       assert.ok(share >= 0.4, `${graphic}: only ${Object.keys(found.parts).join(', ')} of its parts are on the sample page`);
       assert.ok(styled > 0, `${graphic}: parts were styled`);
       if (graphic === 'map-veto|band') assert.equal(await page.evaluate(() => document.querySelector('.bd-title')!.textContent), 'CHANGED');
+      if (own.length < GRAPHICS[graphic]!.parts.length) for (const look of ['game', 'esportra']) {
+        await page.goto(`file://${OVERLAYS}/${graphicPage(graphic)}.html?preview=1&look=${look}&template=${encodeURIComponent(JSON.stringify(tpl))}`);
+        await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
+        await page.waitForTimeout(300);
+        const im = Object.keys((await page.evaluate(() => (window as any).HUD.templateRects())).parts).filter((id) => id === 'im' || id.startsWith('im.'));
+        assert.ok(im.includes('im') && im.length >= 10, `${graphic} [${look}]: the look's layers are on the page (${im.length})`);
+        assert.ok(await page.evaluate(() => document.querySelectorAll('.im [data-tpl], .im[data-tpl]').length) > 0, `${graphic} [${look}]: a template styles the look`);
+      }
     }
   } finally {
     await browser.close();
