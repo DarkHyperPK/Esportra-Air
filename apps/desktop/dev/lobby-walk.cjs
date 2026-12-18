@@ -86,6 +86,10 @@ const NAMES = ['NIGHT OWLS','CRIMSON FIVE','IRON PINE','DUNE RUNNERS','SILVER FO
   await p.getByRole('button', { name: 'Put on air' }).click();
   await p.locator('.cp-gi').filter({ hasText: 'Overall standings' }).getByText('ON AIR').waitFor();
   if ((await roomNow()).airFullscreen !== 'br-overall') throw new Error('Live did not put it on air: ' + (await roomNow()).airFullscreen);
+  // A new show's full screens start on the Game look (17 Dec); the Hot Drop theme above dresses the current look.
+  if ((await roomNow()).layout?.look !== 'game') throw new Error('a new lobby is not on the Game look: ' + JSON.stringify((await roomNow()).layout));
+  await call('lobbyLook', [l.id, { full: 'classic' }]);
+  for (let i = 0; i < 20 && (await roomNow()).layout?.look !== 'classic'; i++) await p.waitForTimeout(150);
   // The full-screen host on the lobby's room draws the lobby's real standings.
   const fs = await b.newPage({ viewport: { width: 1920, height: 1080 } });
   await fs.goto(`http://127.0.0.1:${ENGINE}/overlays/fullscreen.html?match=${l.code}`);
@@ -93,6 +97,12 @@ const NAMES = ['NIGHT OWLS','CRIMSON FIVE','IRON PINE','DUNE RUNNERS','SILVER FO
   const leader = await fs.locator('.brf-overall .b6-tr .nm').first().evaluate((e) => e.firstChild.textContent.trim());
   if ((await fs.locator('[data-theme]').first().getAttribute('data-theme')) !== 'jungle') throw new Error('the host is not in the lobby theme');
   if (leader !== 'IRON PINE') throw new Error('the host shows ' + leader);
+  // Back to the Game look: the host redraws the same standings in it.
+  await call('lobbyLook', [l.id, { full: 'game' }]);
+  await fs.locator('.im[data-look="game"] .im-pc.first .nm').waitFor({ timeout: 8000 });
+  const lead2 = await fs.locator('.im[data-look="game"] .im-pc.first .nm').textContent();
+  if (lead2.trim() !== 'IRON PINE') throw new Error('the Game look shows ' + lead2);
+  if ((await fs.evaluate(() => document.body.dataset.look)) !== 'game') throw new Error('the host page does not carry data-look');
   if (SHOTS) { await fs.waitForTimeout(1500); await fs.screenshot({ path: require('node:path').join(SHOTS, 'lobby-overall-on-air.png') }); await p.waitForTimeout(1200); await p.screenshot({ path: require('node:path').join(SHOTS, 'lobby-live.png') }); }
   await fs.close();
   await p.getByRole('button', { name: 'Take off' }).click();

@@ -54,6 +54,8 @@ test('a template applies to every graphic', { skip: !chromium && 'needs Playwrig
       await page.goto(`file://${OVERLAYS}/${graphicPage(graphic)}.html?preview=1&template=${encodeURIComponent(JSON.stringify(tpl))}`);
       await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
       await page.waitForTimeout(500);
+      // Under a busy test run entrances can still be running: finish them so every part has its size.
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless loops keep running */ } }));
       const found = await page.evaluate(() => (window as any).HUD.templateRects());
       const styled = await page.evaluate(() => document.querySelectorAll('[data-tpl]').length);
       page.off('pageerror', onError);
@@ -69,6 +71,7 @@ test('a template applies to every graphic', { skip: !chromium && 'needs Playwrig
         await page.goto(`file://${OVERLAYS}/${graphicPage(graphic)}.html?preview=1&look=${look}&template=${encodeURIComponent(JSON.stringify(tpl))}`);
         await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
         await page.waitForTimeout(300);
+        await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless loops keep running */ } })); // entrances done: every layer has its size
         const im = Object.keys((await page.evaluate(() => (window as any).HUD.templateRects())).parts).filter((id) => id === 'im' || id.startsWith('im.'));
         assert.ok(im.includes('im') && im.length >= 10, `${graphic} [${look}]: the look's layers are on the page (${im.length})`);
         assert.ok(await page.evaluate(() => document.querySelectorAll('.im [data-tpl], .im[data-tpl]').length) > 0, `${graphic} [${look}]: a template styles the look`);

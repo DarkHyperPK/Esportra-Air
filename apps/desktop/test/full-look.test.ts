@@ -52,7 +52,7 @@ test('new lobbies start on the Game look; a lobby added to a show keeps the show
   const b = await lobbies.create({ eventId: 'ev', game: 'pubgm', title: 'Group B' });
   assert.equal(lobbies.find(b.id).look?.full, 'esportra', 'same show, same look');
   // A show saved before 17 Dec: its lobby has no look; a new lobby there stays on the current look.
-  store.data.lobbies = [...store.data.lobbies, { ...lobbies.find(a.id), id: 'old', code: 'LOLD0001', eventId: 'ev2', look: undefined, createdAt: 5 }];
+  store.data.lobbies = [...(store.data.lobbies ?? []), { ...lobbies.find(a.id), id: 'old', code: 'LOLD0001', eventId: 'ev2', look: undefined, createdAt: 5 }];
   const c = await lobbies.create({ eventId: 'ev2', game: 'pubgm' });
   assert.equal(lobbies.find(c.id).look?.full, 'classic');
 });

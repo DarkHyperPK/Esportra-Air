@@ -34,7 +34,7 @@ test('every PUBG MOBILE full screen draws in the Game and Esportra looks', { ski
       await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
       await page.waitForTimeout(400);
       // Entrances done: measure the resting layout.
-      await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless loops keep running */ } }));
       const r = await page.evaluate(() => {
         const im = document.querySelector('.im') as HTMLElement | null;
         const bleed = '.im-plane3d, .im-planeic, .im-rays, .im-map3d, .im-sweep, .im-pt, .im-beams, .im-wall, .im-ghost, .im-bg, .im-fx, .im-art-l, .im-hero, .im-stand, .im-fig, .im-cnr, .im-embglow, .im-pcfig';

@@ -185,7 +185,7 @@
       return `<div class="im-pc${rank === 1 ? ' first' : ''}" style="height:${h}px;--i:${k}"><i class="im-pcart" style="${P(mapArt(d, games(br)[rank - 1] ? games(br)[rank - 1].map : '') || backdrop(d, '', rank + 2))}"></i><i class="im-pclt"></i>
         <div class="im-pcfig">${figure(`pod${rank}`, { photo: t.photos && t.photos[0], kit: charPic(d, 3 + rank), rim: rank === 3 ? 'left' : 'right' })}</div>
         <i class="im-pcfd"></i>${rank === 1 ? '<i class="im-pcedge"></i>' : ''}<span class="im-rk">${rank}</span>
-        <div class="im-pci">${mono(t, rank === 1 ? 'cue' : 'line')}<b class="nm">${esc(up(t.name))}</b><div class="pts">${num(r.total)}<small>PTS</small></div><div class="mini"><span><b>${esc(r.wins || 0)}</b>${esc(label.win)}</span><span><b>${esc(r.elims ?? r.elimPts ?? 0)}</b>${esc(label.elims)}</span></div></div></div>`;
+        <div class="im-pci">${mono(t, rank === 1 ? 'cue' : 'line')}<b class="nm">${esc(up(t.name))}</b><div class="pts">${num(r.total)} <small>PTS</small></div><div class="mini"><span><b>${esc(r.wins || 0)}</b> ${esc(label.win)}</span><span><b>${esc(r.elims ?? r.elimPts ?? 0)}</b> ${esc(label.elims)}</span></div></div></div>`;
     }).join('')}</div>`;
   }
   /** The standings table beside the podium: rows from the fourth on, a bar of points with the last match lit. */
@@ -287,7 +287,7 @@
     const n = rows.length, rh = Math.max(26, Math.min(46, Math.floor(660 / Math.max(1, n))));
     const tbl = `<div class="im-tbl res" style="--rh:${rh}px"><div class="im-th"><span>#</span><span></span><span>TEAM</span><span>PLACE</span><span>${esc(d.word.elims)}</span><span>POINTS</span><span>TOTAL</span></div>${rows.slice(0, 20).map((r, i) => { const t = K().team(br, r.team); return `<div class="im-tr${i === 0 ? ' w' : ''}" style="--i:${i}"><span class="r">${r.place}</span>${mono(t, i === 0 ? 'cue' : 'line')}<span class="n">${esc(up(t.name))}</span><span class="c">${K().placePts(br, r.place)}</span><span class="c">${r.elims}</span><span class="bar"><i class="l" style="width:${(pts(r) / max * 100).toFixed(1)}%"></i></span><span class="t">${num(pts(r))}</span></div>`; }).join('')}</div>`;
     const card = `<div class="im-pod one"><div class="im-pc first" style="height:640px"><i class="im-pcart" style="${P(mapArt(d, g.map) || backdrop(d, g.map, 0))}"></i><i class="im-pclt"></i><div class="im-pcfig">${figure('pod1', { photo: w.photos && w.photos[0], kit: charPic(d, 2), rim: 'right' })}</div><i class="im-pcfd"></i><i class="im-pcedge"></i><span class="im-rk">1</span>
-      <div class="im-pci">${mono(w, 'cue')}<b class="nm">${esc(up(w.name))}</b><div class="pts">${num(pts(rows[0]))}<small>PTS</small></div><div class="mini"><span><b>${esc(d.word.win)}</b></span><span><b>${esc(rows[0].elims)}</b>${esc(d.word.elims)}</span></div></div></div></div>`;
+      <div class="im-pci">${mono(w, 'cue')}<b class="nm">${esc(up(w.name))}</b><div class="pts">${num(pts(rows[0]))} <small>PTS</small></div><div class="mini"><span><b>${esc(d.word.win)}</b></span><span><b>${esc(rows[0].elims)}</b> ${esc(d.word.elims)}</span></div></div></div></div>`;
     const body = `<div class="im-head">${kick(ctx(br, [up(g.map || '')]), 'cue')}<h1 class="im-h one">${esc(d.word.game)} ${esc(g.n)} RESULTS</h1></div>${card}${tbl}`;
     return frame(s, d, look, 'rank', {
       bg: `<i class="im-map3d ov" style="${P(mapArt(d, g.map))}"></i><i class="im-wall half" style="${P(backdrop(d, g.map, 4))}"></i><i class="im-lit l"></i><i class="im-shade ov"></i>`,
@@ -346,7 +346,7 @@
     if (!list.length) return empty(s, d, look, 'frag', 'TOP FRAGGERS', 'After the first match saved from the game.');
     const cards = list.map((p, i) => { const f = K().playerOf(br, p.name) || { t: K().team(br, p.team), i: -1 };
       return `<div class="im-fc${i === 0 ? ' first' : ''}" style="--i:${i}"><i class="im-pcart" style="${P(backdrop(d, g ? g.map : '', i))}"></i><i class="im-pclt"></i><div class="im-pcfig">${figure(`f${i + 1}`, { photo: f.t.photos && f.t.photos[f.i], kit: charPic(d, i + 2), rim: i % 2 ? 'left' : 'right' })}</div><i class="im-pcfd"></i>${i === 0 ? '<i class="im-pcedge"></i>' : ''}<span class="im-rk">${i + 1}</span>
-        <div class="im-pci"><div class="pts">${num(p.kills)}<small>${esc(d.word.elims)}</small></div><b class="nm">${esc(up(p.name))}</b><span class="tm">${mono(f.t, 'line')}${esc(up(f.t.name))}</span><div class="mini"><span><b>${esc(p.damage)}</b>DMG</span><span><b>${esc(p.knockouts)}</b>KNOCKS</span></div></div></div>`; }).join('');
+        <div class="im-pci"><div class="pts">${num(p.kills)} <small>${esc(d.word.elims)}</small></div><b class="nm">${esc(up(p.name))}</b><span class="tm">${mono(f.t, 'line')}${esc(up(f.t.name))}</span><div class="mini"><span><b>${esc(p.damage)}</b> DMG</span><span><b>${esc(p.knockouts)}</b> KNOCKS</span></div></div></div>`; }).join('');
     const body = `<div class="im-head">${kick(day ? ctx(br, [`AFTER ${br.played} MATCHES`]) : `${d.word.game} ${g ? g.n : ''} · ${up(g ? g.map : '')}`, 'cue')}<h1 class="im-h one">TOP FRAGGERS${day ? ' · DAY' : ''}</h1></div><div class="im-frag">${cards}</div>`;
     return frame(s, d, look, 'frag', {
       bg: `<i class="im-wall" style="${P(backdrop(d, g ? g.map : '', 2))}"></i><i class="im-shade full"></i><i class="im-lit c"></i>`,
