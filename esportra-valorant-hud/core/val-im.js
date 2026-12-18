@@ -101,8 +101,19 @@
   const recordOf = (s, t) => { const T = s.teams[t] || {}; const r = (s.standings || []).find(x => Array.isArray(x) && [up(T.name), up(T.tag)].includes(up(x[0]))); return r ? r[1] : ''; };
   const all = s => s.players.flatMap((ps, t) => (ps || []).slice(0, 5).map((p, i) => ({ ...p, t, i })));
   const byAcs = list => { const acs = list.some(p => n0(p.acs) > 0); return list.slice().sort((a, b) => (acs ? n0(b.acs) - n0(a.acs) : n0(b.k) - n0(a.k)) || n0(a.d) - n0(b.d)); };
-  /** A featured agent for the backdrops: the best player of the room who has one. */
-  const featured = s => byAcs(all(s)).find(p => agent(p.agent)) || null;
+  /** Both teams' players who have an agent, best first and alternating sides (A1, B1, A2, B2, …), one per agent. */
+  const cast = s => {
+    const side = [0, 1].map(t => byAcs((s.players[t] || []).slice(0, 5).map((p, i) => ({ ...p, t, i }))).filter(p => agent(p.agent)));
+    const out = [], seen = new Set();
+    for (let k = 0; k < 5; k++) for (const t of [0, 1]) { const p = side[t][k]; if (p && !seen.has(up(p.agent))) { seen.add(up(p.agent)); out.push(p); } }
+    return out;
+  };
+  /** The hero of a scene screen: Starting soon, Break and Ending each take the next agent of the cast, moved on by
+      three for every map, so consecutive scene screens (and the same screen on the next map) never repeat a hero. */
+  const SCENE = { starting: 0, brb: 1, ending: 2 };
+  const sceneHero = (s, mode) => { const c = cast(s); if (!c.length) return null; const map = Math.max(0, (n0(s.map && s.map.number) || 1) - 1); return c[((SCENE[mode] || 0) + 3 * map) % c.length]; };
+  /** The player in the spotlight (Player profile), so other screens can leave that hero to it. */
+  const spotlit = s => { const sp = s.spotlight || {}; return (s.players[sp.team] || [])[sp.player] || null; };
 
   // ═════════ Starting soon · Break · Ending (hero mock: Starting soon) ═════════
   const WORDS = { starting: ['STARTING', 'SOON', 'BROADCAST BEGINS', 'LIVE SOON'], brb: ['BE RIGHT', 'BACK', 'WE RETURN', 'BREAK'], ending: ['THANKS FOR', 'WATCHING', 'SEE YOU NEXT TIME', 'FINAL'] };
@@ -120,10 +131,10 @@
     const team = t => `<div class="vi-vt">${monoOf(s, t)}<div><b class="vi-tn">${tname(s, t)}</b><span class="im-cap">${esc([s.teams[t].tag, recordOf(s, t)].filter(Boolean).join(' · '))}</span></div></div>`;
     const pool = series.length ? `<div class="vi-pool"><span class="im-cap">${mode === 'ending' ? 'MAPS PLAYED' : 'MAP POOL TONIGHT'}</span><div class="vi-maps">${series.slice(0, 5).map((x, i) => { const Mm = mapA(x.map); const cur = mode !== 'ending' && i === (n0(s.map && s.map.number) || 1) - 1;
       return `<div class="vi-mp${cur ? ' cur' : ''}" style="--i:${i}"><i class="vi-mpa" style="${P(Mm && Mm.list)}"></i><i class="vi-mps"></i><span class="im-cap">MAP ${i + 1}</span><b>${mapName(x.map)}</b></div>`; }).join('')}</div></div>` : '';
-    const f = featured(s);
+    const f = sceneHero(s, mode);
     return frame(s, look, 'hold', {
       bg: `${bgArt((mapA(curMap(s)) || {}).splash)}${lit('78%', '12%')}<i class="vi-glow r"></i>`,
-      art: `${f ? `<div class="vi-hero r">${figure('hero', agentArt(f), { rim: 'right', size: 'auto 118%', pos: '50% 0%' })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
+      art: `${f ? `<div class="vi-hero r" data-agent="${esc(up(f.agent))}">${figure('hero', agentArt(f), { rim: 'right', size: 'auto 118%', pos: '50% 0%' })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
       parts: particles(90, 7, { cue: 0.3 }), sweep: '0%',
       body: `<div class="vi-hl">${kick(evLine(s).replace(/^[^·]*· /, '') || W[3], 'cue')}<h1 class="im-h vi-hh">${W[0]}<br>${W[1]}</h1>${msg ? `<div class="im-cap vi-msg">${esc(up(msg))}</div>` : ''}${clock}</div>
         <div class="vi-vs im-glass vi-cut">${team(0)}<b class="vi-vsw">VS</b>${team(1)}</div>${pool}`,
@@ -200,9 +211,11 @@
     const nextLine = done ? `${tag(s, w)} WIN ${won}–${lost}` : next && next.map ? `${next.pick === -1 ? 'DECIDER' : 'MAP ' + (no + 1)} NEXT: ${mapName(next.map)}` : '';
     const team = (s.players[w] || []).slice(0, 5), mvp = byAcs(all(s))[0], MA = mvp ? agent(mvp.agent) : null;
     const order = byAcs(team.map((p, i) => ({ ...p, i }))).map(p => p.i);
-    const POS = [[1090, 90, 620, 990, 5], [930, 130, 560, 900, 4], [1300, 110, 560, 900, 3], [800, 60, 520, 820, 2], [1420, 40, 520, 820, 1]];
-    const figs = order.map((pi, k) => { const p = team[pi]; const src = agentArt(p); if (!src) return ''; const [x, y, fw, fh, z] = POS[k];
-      return `<div class="vi-st" style="left:${x}px;top:${y}px;width:${fw}px;height:${fh}px;z-index:${z};--i:${k}">${figure('rf' + k, src, { rim: k % 2 ? 'left' : 'right', size: 'auto 100%', pos: '50% 0%' })}</div>`; }).join('');
+    // The squad stands right of the score's reserved area (--mrx, per look) and behind the stats bar (the squad box
+    // ends at its top), so no agent ever covers a number. [centre % of the squad box, top, width, height, z]
+    const POS = [[47, 70, 560, 940, 5], [30, 120, 500, 860, 4], [64, 110, 500, 860, 3], [25, 60, 540, 780, 2], [80, 40, 480, 780, 1]];
+    const figs = order.map((pi, k) => { const p = team[pi]; const src = agentArt(p); if (!src) return ''; const [cx, y, fw, fh, z] = POS[k];
+      return `<div class="vi-st" style="left:calc(${cx}% - ${fw / 2}px);top:${y}px;width:${fw}px;height:${fh}px;z-index:${z};--i:${k}">${figure('rf' + k, src, { rim: k % 2 ? 'left' : 'right', size: 'auto 100%', pos: '50% 0%' })}</div>`; }).join('');
     const S = s.teamStats || [{}, {}], st = (t, k) => (S[t] && has(S[t][k]) ? n0(S[t][k]) : null);
     const pair = (x, y) => (has(x) ? `<b>${esc(x)}</b><small>/ ${dash(y)}</small>` : '<b>—</b>');
     const rounds = (s.rounds || []).length > 0;
@@ -210,7 +223,7 @@
     const mvpCell = mvp ? `<div class="vi-mvp">${MA ? `<i class="vi-mvpi" style="${P(MA.icon)}"></i>` : ''}<div><span class="im-cap cue">MAP MVP${MA ? ` · ${esc(up(MA.name))}` : ''}</span><b class="vi-mvpn">${esc(up(mvp.name))}</b><span class="im-cap">${esc([n0(mvp.acs) > 0 ? `${mvp.acs} ACS` : '', `${n0(mvp.k)} / ${n0(mvp.d)} / ${n0(mvp.a)}`].filter(Boolean).join(' · '))}</span></div></div>` : '';
     return frame(s, look, 'result', {
       bg: `${bgArt((mapA(s.map && s.map.name) || {}).splash)}${lit('70%', '25%')}`,
-      art: `<div class="vi-squad">${figs}</div><i class="im-shade vi-ss2"></i><i class="im-shade vi-floor"></i>`,
+      art: `<div class="vi-squad mr">${figs}</div><i class="im-shade vi-ss2"></i><i class="im-shade vi-floor"></i>`,
       parts: particles(70, 21, { kind: 'spark', cue: 0.6, x0: 900, w: 1000, h: 900 }), sweep: '30%',
       body: `<div class="vi-mr">${kick(`MAP ${no} · ${map} · FINAL`, 'cue')}<div class="vi-wt">${mono(T, 'cue')}<div><b class="vi-wn">${esc(up(T.name || T.tag))}</b><span class="im-cap">${esc(`TAKE ${map} · ${narr}`)}</span></div></div>
         <div class="vi-sc"><span class="w">${Math.max(a, b)}</span><i class="vi-sl"></i><span class="l">${Math.min(a, b)}</span></div>
@@ -258,12 +271,17 @@
   IM.standings = (s, look) => {
     const rows = (s.standings || []).filter(Array.isArray).slice(0, 10);
     const team = name => s.teams.find(t => [up(t.name), up(t.tag)].includes(up(name)));
-    const top = byAcs(all(s))[0], A = top ? agent(top.agent) : null;
+    const top = byAcs(all(s))[0];
+    // The hero is the leading team's best player, leaving the player in the spotlight to Player profile; a leader
+    // not playing in this room shows the map's art alone.
+    const lead = rows[0] ? s.teams.indexOf(team(rows[0][0])) : -1, spot = spotlit(s);
+    const leadCast = lead >= 0 ? cast(s).filter(p => p.t === lead) : [];
+    const hero = leadCast.find(p => !spot || up(p.agent) !== up(spot.agent)) || leadCast[0] || null;
     const tr = (r, i) => { const T = team(r[0]) || { name: r[0], tag: r[0] };
       return `<div class="vi-tr${i === 0 ? ' top' : ''}" style="--i:${i}"><span class="vi-r">${pad2(i + 1)}</span>${mono(T, i === 0 ? 'cue' : 'line')}<span class="vi-n">${esc(up(r[0]))}</span><span class="vi-c">${dash(r[1])}</span><span class="vi-c">${dash(r[2])}</span><span class="vi-c${String(r[3]).startsWith('-') ? ' neg' : ''}">${dash(r[3])}</span></div>`; };
     return frame(s, look, 'stand', {
-      bg: `${bgArt((mapA(curMap(s)) || {}).splash, 'dim')}${lit('80%', '30%')}`,
-      art: `${A ? `<div class="vi-hero r vi-small">${figure('hero', photoOr(top), { rim: 'right', size: 'auto 112%', pos: '50% 0%', photo: HUD.photoOk(top.photo) })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
+      bg: `${bgArt((mapA(curMap(s)) || {}).splash, hero ? 'dim' : '')}${lit('80%', '30%')}`,
+      art: `${hero ? `<div class="vi-hero r vi-small" data-agent="${esc(up(hero.agent))}">${figure('hero', photoOr(hero), { rim: 'right', size: 'auto 112%', pos: '50% 0%', photo: HUD.photoOk(hero.photo) })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
       parts: particles(40, 23), sweep: '20%',
       body: `<div class="im-head vi-head">${kick(s.event.name || '', 'cue')}<h1 class="im-h">STANDINGS</h1></div>
         <div class="vi-tbl"><div class="vi-th"><span>#</span><span></span><span>TEAM</span><span>W–L</span><span>MAPS</span><span>RND ±</span></div>${rows.map(tr).join('') || '<p class="im-none">Add the standings in Match data › Event data.</p>'}</div>
@@ -280,7 +298,7 @@
     const tiles = [[p.acs, 'ACS THIS MAP'], [`${n0(p.k)}/${n0(p.d)}/${n0(p.a)}`, 'K / D / A'], [p.adr, 'ADR'], [se.rating, 'EVENT RATING'], [se.kpr, 'KILLS PER ROUND'], [se.clutches, 'CLUTCHES WON']];
     return frame(s, look, 'prof', {
       bg: `${bgArt((mapA(curMap(s)) || {}).splash)}${lit('72%', '20%')}<i class="vi-glow r"></i>`,
-      art: `${photoOr(p) ? `<div class="vi-hero r">${figure('hero', photoOr(p), { rim: 'right', size: HUD.photoOk(p.photo) ? 'cover' : 'auto 118%', pos: '50% 0%', photo: HUD.photoOk(p.photo) })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
+      art: `${photoOr(p) ? `<div class="vi-hero r" data-agent="${esc(up(p.agent))}">${figure('hero', photoOr(p), { rim: 'right', size: HUD.photoOk(p.photo) ? 'cover' : 'auto 118%', pos: '50% 0%', photo: HUD.photoOk(p.photo) })}</div>` : ''}<i class="im-shade vi-ss"></i><i class="im-shade vi-floor"></i>`,
       parts: particles(60, 29, { cue: 0.35 }), sweep: '10%',
       body: `<div class="vi-pf">${kick([T.name, A && A.role].filter(Boolean).join(' · '), 'cue')}<div class="vi-pfn">${mono(T, sp.team ? 'cue' : 'line')}<h1 class="im-h big">${esc(up(p.name))}</h1></div><span class="im-cap">${esc([A && up(A.name), s.event.stage].filter(Boolean).join(' · '))}</span>
         <div class="vi-tiles">${tiles.map(([v, l], i) => `<div class="vi-tile" style="--i:${i}"><b>${dash(v)}</b><span class="im-cap">${l}</span></div>`).join('')}</div>${sp.quote ? `<p class="vi-q">“${esc(sp.quote)}”</p>` : ''}</div>`,
@@ -320,7 +338,7 @@
       return `<div class="vi-br2" style="--i:${i}"><b>${dash(f(0))}</b><div class="vi-bt"><span class="im-cap">${l}</span><div class="vi-bb"><i class="a" style="width:${(x / m * 100).toFixed(1)}%"></i><i class="b" style="width:${(y / m * 100).toFixed(1)}%"></i></div></div><b class="cue">${dash(f(1))}</b></div>`; }).join('');
     const no = n0(s.map && s.map.number) || 1;
     return frame(s, look, half ? 'half' : 'break', {
-      bg: `${bgArt((mapA(s.map && s.map.name) || {}).splash, 'dim')}${lit('75%', '15%')}`, art: '<i class="im-shade vi-ov"></i>', parts: particles(40, half ? 41 : 43), sweep: '35%',
+      bg: `${bgArt((mapA(s.map && s.map.name) || {}).splash, 'map')}${lit('80%', '30%')}`, art: '<i class="im-shade vi-bks"></i>', parts: particles(40, half ? 41 : 43), sweep: '35%',
       body: `<div class="im-head vi-head">${kick(`MAP ${no} · ${mapName(s.map && s.map.name)}`, 'cue')}<h1 class="im-h">${half ? 'HALFTIME' : 'MAP BREAKDOWN'}</h1></div>
         <div class="vi-bsc">${tag(s, 0)}<b>${total(0)}<i class="vi-colon"></i>${total(1)}</b>${tag(s, 1)}</div>
         <div class="vi-halves im-glass"><div class="vi-hr h"><span></span><span>TEAM</span><span>FIRST HALF</span><span>SECOND HALF</span><span>OVERTIME</span></div>${rowsT}</div>

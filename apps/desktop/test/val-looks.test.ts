@@ -171,3 +171,55 @@ test('the VALORANT looks animate only transform, opacity and clip-path; nothing 
     }
   } finally { await browser.close(); }
 });
+
+test('map result keeps every number clear of the agents, with 1- and 2-digit scores, in both looks', { skip: !chromium && 'needs Playwright' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.route(/media\.valorant-api\.com/, (r: any) => r.fulfill({ status: 404, body: '' }));
+    for (const look of ['game', 'esportra']) {
+      await open(page, `map-result.html?preview=1&look=${look}`);
+      for (const [a, b] of [[13, 11], [13, 9], [9, 13], [24, 22], [13, 1]]) {
+        await push(page, `s.teams[0].score = ${a}; s.teams[1].score = ${b};`);
+        await page.waitForTimeout(120);
+        const r = await page.evaluate(() => {
+          const squad = document.querySelector('.vi-squad.mr') as HTMLElement;
+          const clip = squad.getBoundingClientRect();
+          // An agent's art never leaves its box, and the squad is cut at its own bottom edge (the stats bar's top).
+          const art = [...squad.querySelectorAll('.vi-st')].map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: Math.min(b.bottom, clip.bottom) }; });
+          const nums = [...document.querySelectorAll<HTMLElement>('.vi-sc span, .vi-ser b, .vi-rv b, .vi-rv small, .vi-mvp b, .vi-wn')].map((e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, text: e.textContent }; });
+          const hits: string[] = [];
+          for (const n of nums) for (const x of art) if (n.l < x.r && n.r > x.l && n.t < x.b && n.b > x.t) hits.push(`${n.text} under art at ${Math.round(x.l)}`);
+          return { hits, art: art.length, score: document.querySelector('.vi-sc')!.textContent };
+        });
+        assert.equal(r.art, 5, `${look} ${a}–${b}: five agents`);
+        assert.deepEqual(r.hits, [], `${look} ${a}–${b}: no agent over a number`);
+      }
+    }
+  } finally { await browser.close(); }
+});
+
+test('each scene screen and the standings pick their own hero from the room', { skip: !chromium && 'needs Playwright' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.route(/media\.valorant-api\.com/, (r: any) => r.fulfill({ status: 404, body: '' }));
+    const hero = async (name: string, look: string, map?: number) => {
+      await open(page, `${name}.html?preview=1&look=${look}`);
+      if (map) { await push(page, `s.map = Object.assign({}, s.map, { number: ${map} });`); await page.waitForTimeout(100); }
+      return page.evaluate(() => (document.querySelector('.vi-hero[data-agent]') as HTMLElement | null)?.dataset.agent || '');
+    };
+    for (const look of ['game', 'esportra']) {
+      const seen: string[] = [];
+      for (const map of [1, 2, 3]) for (const name of ['starting-soon', 'brb', 'ending']) seen.push(await hero(name, look, map));
+      assert.ok(seen.every(Boolean), `${look}: every scene screen has a hero (${seen})`);
+      seen.forEach((h, i) => { if (i) assert.notEqual(h, seen[i - 1], `${look}: scene screens ${i - 1} and ${i} differ (${seen})`); });
+      assert.equal(new Set(seen.slice(0, 3)).size, 3, `${look}: Starting soon, Break and Ending differ on one map`);
+      const profile = await hero('player-profile', look), standings = await hero('standings', look);
+      // Player profile = the spotlight player's agent (KAIRO, Jett); Standings = the leader's (Crimson Five) next best.
+      assert.equal(profile, 'JETT', `${look}: the spotlight player's agent`);
+      assert.equal(standings, 'OMEN', `${look}: the leading team's player, not the spotlight's hero`);
+      assert.ok(!seen.slice(6).includes(profile), `${look}: the scene screens leave the spotlight hero to Player profile (map 3)`);
+    }
+  } finally { await browser.close(); }
+});

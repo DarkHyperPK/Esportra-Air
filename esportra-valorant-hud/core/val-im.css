@@ -66,6 +66,10 @@
 .im-shade.vi-floor{top:auto;height:40%;background:linear-gradient(0deg,rgba(var(--bg-rgb),.97),rgba(var(--bg-rgb),.6) 45%,transparent);z-index:3}
 .im-shade.vi-floor.hi{height:55%}
 .im-shade.vi-vtb{background:linear-gradient(180deg,rgba(var(--bg-rgb),.85),rgba(var(--bg-rgb),.35) 30%,rgba(var(--bg-rgb),.5) 70%,rgba(var(--bg-rgb),.95))}
+/* Halftime and Map breakdown: the map's splash shows on the right; the tables sit on a dark left and a dark floor. */
+.vim .map .vi-bga{inset:-3% -3% -3% 18%}
+.im-shade.vi-bks{background:linear-gradient(90deg,rgba(var(--bg-rgb),.96) 0%,rgba(var(--bg-rgb),.9) 22%,rgba(var(--bg-rgb),.62) 48%,rgba(var(--bg-rgb),.22) 70%,rgba(var(--bg-rgb),.12) 100%),linear-gradient(180deg,rgba(var(--bg-rgb),.6) 0%,rgba(var(--bg-rgb),.05) 24%,transparent 50%,rgba(var(--bg-rgb),.9) 66%,rgba(var(--bg-rgb),.97) 100%)}
+.vif-half .vi-bsc,.vif-break .vi-bsc{text-shadow:0 4px 30px rgba(var(--bg-rgb),.85)}
 .im-shade.vi-ov{background:linear-gradient(90deg,rgba(var(--bg-rgb),.92),rgba(var(--bg-rgb),.7) 60%,rgba(var(--bg-rgb),.55)),linear-gradient(180deg,transparent 70%,rgba(var(--bg-rgb),.9))}
 .vi-floorgrid{position:absolute;left:-10%;right:-10%;bottom:0;height:300px;background-image:linear-gradient(rgba(var(--ink-rgb),.06) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--ink-rgb),.06) 1px,transparent 1px);background-size:120px 60px;transform:perspective(600px) rotateX(55deg);transform-origin:50% 100%;-webkit-mask:linear-gradient(180deg,transparent,#000 60%);mask:linear-gradient(180deg,transparent,#000 60%)}
 
@@ -79,6 +83,10 @@
 .vi-hero.r.vi-small{left:1140px;top:60px;width:900px;height:1020px}
 .vi-hero.l{left:-120px;top:0;width:1100px;height:1080px}
 .vi-squad{position:absolute;inset:0;z-index:2}
+/* Map result: the squad starts right of the score's reserved area and ends at the stats bar's top edge. */
+.vim{--mrx:780px}
+.vim[data-look=game]{--mrx:980px}
+.vi-squad.mr{left:var(--mrx);right:-140px;bottom:252px;clip-path:inset(-300px -300px 0 -300px)}
 .vi-st{position:absolute}
 
 /* ═════ Starting soon · Break · Ending ═════ */
@@ -191,7 +199,7 @@
 .vi-dias{display:flex;gap:18px;margin-top:6px}
 
 /* ═════ Map result ═════ */
-.vi-mr{position:absolute;left:72px;top:142px;z-index:4}
+.vi-mr{position:absolute;left:72px;top:142px;z-index:4;max-width:calc(var(--mrx) - 112px)}
 .vi-wt{display:flex;align-items:center;gap:26px;margin-top:22px}
 .vi-wt .im-mono{width:96px;height:96px}
 .vi-wn{display:block;font-family:var(--fd);font-weight:800;font-size:calc(64px * var(--kz));line-height:1;white-space:nowrap}
@@ -199,7 +207,7 @@
 .vi-sc{display:flex;align-items:flex-end;margin-top:28px;font-family:var(--fd);font-weight:900;font-size:calc(300px * var(--kz));line-height:.82;letter-spacing:-.03em}
 .vi-sc .l{color:transparent;-webkit-text-stroke:3px rgba(var(--ink-rgb),.5)}
 .vi-sl{display:block;width:.1em;height:.36em;background:var(--cue);transform:skewX(-24deg);margin:0 .12em .3em}
-.vi-ser{display:flex;align-items:center;gap:14px;margin-top:40px;white-space:nowrap}
+.vi-ser{display:flex;align-items:center;flex-wrap:wrap;gap:14px;row-gap:10px;margin-top:40px;white-space:nowrap}
 .vi-ser>b{font-family:var(--fd);font-weight:800;font-size:calc(26px * var(--kz))}
 .vi-ser .vi-sn{font-size:calc(30px * var(--kz));margin:0 8px}
 .vi-ser>.im-cap:first-child{margin-right:12px}
