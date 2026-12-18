@@ -1,0 +1,13 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Esportra Air mocks</title>
+<link rel="stylesheet" href="style.css"></head><body><div id="f"></div>
+<script src="lib.js"></script><script src="val.js"></script><script src="pubg.js"></script><script src="pop.js"></script>
+<script>
+const id=new URLSearchParams(location.search).get('frame')||'val-starting-soon';
+document.getElementById('f').innerHTML=F[id]?F[id]():'unknown '+id;
+window.FRAMES=Object.keys(F);
+// producer fix: mono captions 1.5x, at least 16 px (SVG text untouched)
+(()=>{const els=[...document.querySelectorAll('#f *')].filter(e=>!e.closest('svg')&&!e.closest('[data-keep]'));
+ const plan=[];for(const e of els){const cs=getComputedStyle(e);if(!cs.fontFamily.startsWith('M'))continue;
+  const o=parseFloat(cs.fontSize);plan.push([e,o<18?Math.max(16,Math.round(o*1.5)):o+8]);}
+ for(const [e,n] of plan)e.style.fontSize=n+'px';})();
+</script></body></html>

@@ -1,0 +1,97 @@
+<!doctype html><html data-game="pubg"><head><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><link rel="stylesheet" href="fonts-pubg.css"><link rel="stylesheet" href="game.css"><script src="lib.js"></script><script src="game.js"></script>
+<style>
+@keyframes bloom{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes spin{from{transform:translate(-50%,-50%) rotate(-8deg)}to{transform:translate(-50%,-50%) rotate(10deg)}}
+@keyframes slam{0%{opacity:0;transform:scale(1.35);filter:blur(8px)}60%{opacity:1;filter:blur(0)}100%{opacity:1;transform:none}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -5% 0 0)}}
+@keyframes drop{0%{opacity:0;transform:translateY(-60px) scale(1.2)}70%{opacity:1;transform:translateY(6px)}100%{opacity:1;transform:none}}
+@keyframes ring{0%{opacity:.9;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(2.4)}}
+@keyframes rise{from{opacity:0;transform:translateY(120px)}to{opacity:1;transform:none}}
+@keyframes up{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes fall{from{transform:translateY(-300px)}to{transform:translateY(500px)}}
+@keyframes sweep{from{left:-30%}to{left:120%}}
+@keyframes flash{0%{opacity:0}10%{opacity:.85}100%{opacity:0}}
+.bgw{animation:bloom 1.2s cubic-bezier(.2,.9,.2,1) 0s both}
+.rays{position:absolute;left:50%;top:44%;width:2600px;height:2600px;background:repeating-conic-gradient(from 0deg,rgba(var(--cue-rgb),.16) 0 4deg,transparent 4deg 13deg);-webkit-mask:radial-gradient(circle,#000 8%,transparent 46%);mask:radial-gradient(circle,#000 8%,transparent 46%);mix-blend-mode:screen;animation:spin 8s linear both}
+.t1{animation:slam .7s cubic-bezier(.2,.9,.2,1) .35s both}
+.t2{animation:wipe .6s cubic-bezier(.7,0,.2,1) .8s both}
+.emb{animation:drop .7s cubic-bezier(.2,.9,.2,1) 1.0s both}
+.rg{animation:ring 1.1s cubic-bezier(.2,.9,.2,1) 1.25s both}
+.s1{animation:rise .9s cubic-bezier(.2,.9,.2,1) 1.3s both}.s2{animation:rise .9s cubic-bezier(.2,.9,.2,1) 1.45s both}.s3{animation:rise .9s cubic-bezier(.2,.9,.2,1) 1.6s both}.s4{animation:rise .9s cubic-bezier(.2,.9,.2,1) 1.75s both}
+.band{animation:wipe .7s cubic-bezier(.7,0,.2,1) 2.0s both}
+.p1{animation:up .5s ease 2.4s both}.p2{animation:up .5s ease 2.5s both}.p3{animation:up .5s ease 2.6s both}.p4{animation:up .5s ease 2.7s both}
+.sp{animation:fall 8s linear both}
+.swp{animation:sweep 2.4s cubic-bezier(.6,0,.3,1) 3.2s both}
+.fl{animation:flash 1s ease-out 1.2s both}
+.title{position:absolute;left:0;right:0;top:118px;text-align:center}
+.ww{font-size:168px;font-weight:900;letter-spacing:-.035em;line-height:.85;text-transform:uppercase}
+.cd{display:inline-block;font-size:60px;font-weight:900;letter-spacing:.32em;padding:6px 10px 6px 30px;line-height:1;text-transform:uppercase;margin-top:18px;color:var(--ink);background:linear-gradient(90deg,transparent,rgba(var(--bg-rgb),.75) 15%,rgba(var(--bg-rgb),.75) 85%,transparent)}
+.emb{position:absolute;left:50%;top:428px;margin-left:-135px;width:270px;height:270px}
+.stand{position:absolute;bottom:0;}
+.plate{position:absolute;bottom:200px;width:250px;padding:12px 16px;border-left:3px solid var(--rose)}
+.plate .n{font-weight:800;font-size:28px;line-height:1;text-transform:uppercase}
+.plate .s{display:flex;gap:18px;margin-top:8px}
+.plate .s b{font-weight:800;font-size:22px}
+.plate .s span{text-transform:uppercase;font-family:M;font-size:15px;letter-spacing:.12em;color:var(--i70);margin-left:6px}
+.bandw{position:absolute;left:50%;transform:translateX(-50%);bottom:110px;display:flex;align-items:stretch;height:118px}
+.bandw .nm{white-space:nowrap;display:flex;align-items:center;gap:22px;padding:0 40px 0 30px;background:var(--ink);color:var(--stage);clip-path:polygon(0 0,100% 0,calc(100% - 28px) 100%,0 100%)}
+.bandw .nm .x{font-weight:900;font-size:62px;letter-spacing:-.02em;text-transform:uppercase}
+.bandw .nm .tg{font-family:M;font-weight:700;font-size:20px;letter-spacing:.2em}
+.bx{width:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;border-right:1px solid var(--i12)}
+.bx b{font-weight:900;font-size:56px;line-height:1}
+.bx span{text-transform:uppercase;font-family:M;font-weight:600;font-size:16px;letter-spacing:.18em;color:var(--i70);margin-top:8px}
+</style></head><body>
+<div class="frame">
+ <div class="L bgw">
+  <div id="wall"></div>
+  <div class="art" style="background-image:url(art/sanhok.webp);background-size:1920px;background-position:50% 40%;filter:grayscale(var(--gray,1)) contrast(1.4) brightness(.5);transform:perspective(1200px) rotateX(38deg) scale(1.5);transform-origin:50% 100%;-webkit-mask:linear-gradient(180deg,transparent 22%,#000 50%)"></div>
+  <div class="lit" style="--x:50%;--y:40%"></div>
+  <div class="L" style="background:radial-gradient(ellipse 38% 46% at 50% 44%,rgba(var(--cue-rgb),.6),rgba(var(--cue-rgb),.12) 55%,transparent 75%);mix-blend-mode:screen"></div>
+ </div>
+ <div class="rays"></div>
+ <div class="L" style="background:linear-gradient(180deg,rgba(var(--bg-rgb),.75),transparent 30%,transparent 55%,rgba(var(--bg-rgb),.97) 92%)"></div>
+ <div class="sp" id="sp"></div>
+ <div id="sold"></div>
+ <div class="L" style="background:linear-gradient(0deg,rgba(var(--bg-rgb),.98) 0%,rgba(var(--bg-rgb),.75) 16%,transparent 36%)"></div>
+ <div id="plates"></div>
+ <div class="emb">
+  <div class="rg" style="position:absolute;left:50%;top:50%;width:270px;height:270px;border:3px solid var(--rose);transform:translate(-50%,-50%)"></div>
+  <div style="position:absolute;inset:-70px;background:radial-gradient(circle,rgba(var(--cue-rgb),.55),transparent 65%)"></div>
+  <div id="em" style="position:relative;filter:drop-shadow(0 0 30px rgba(var(--cue-rgb),.6)) drop-shadow(0 20px 40px rgba(0,0,0,.8))"></div>
+ </div>
+ <div class="title">
+  <div class="mono" style="color:var(--i70);font-size:20px;margin-bottom:22px"><span class="tick"></span>Match 9 · Sanhok · Day 2</div>
+  <div class="ww chromeText t1">Winner winner</div>
+  <div class="cd t2">Chicken dinner</div>
+ </div>
+ <div class="bandw band">
+  <div class="nm"><span id="em2"></span><span class="x">Night Owls</span><span class="tg">NWL</span></div>
+  <div class="glass" style="display:flex">
+   <div class="bx"><b id="v1">#1</b><span>Place</span></div>
+   <div class="bx"><b id="v2">9</b><span>Elims</span></div>
+   <div class="bx" style="background:rgba(var(--cue-rgb),.22)"><b id="v3">24</b><span>Points</span></div>
+   <div class="bx" style="border:0"><b>2<small style="font-size:26px">ND</small></b><span>Overall ▲1</span></div>
+  </div>
+ </div>
+ <div class="L fl" style="background:radial-gradient(circle at 50% 50%,rgba(255,235,238,.9),rgba(var(--cue-rgb),.3) 30%,transparent 60%);mix-blend-mode:screen"></div>
+ <div class="sweep swp" style="--sx:0"></div>
+ <div class="vig"></div><div class="grain"></div>
+ <div id="top"></div>
+ <div class="bot"><div id="kl"></div><div class="cap">Esportra Winter Cup · Group A</div><div class="rule"></div><div class="cap">Presented by</div><div class="kit">Sponsor slot</div></div>
+</div>
+<script>
+document.getElementById('top').outerHTML=chromeTop('<div class="mono" style="color:var(--i70)">Match 9 of 12</div>');
+document.getElementById('em').innerHTML=mono('NWL',270,'solid');
+document.getElementById('em2').innerHTML=mono('NWL',64,'rose');
+document.getElementById('sp').innerHTML=particles(140,3,{kind:'shard',rose:.55,max:7,y0:-200,h:1000});
+// Character slots 1-4 (front two larger). Kit renders replace the silhouettes in place.
+const S=[[-10,520,560,150,'left'],[280,580,640,110,'left'],[1060,580,640,110,'right'],[1410,520,560,150,'right']];
+document.getElementById('sold').innerHTML=S.map(([l,w,h,b,r],i)=>`<div class="s${i+1}" style="position:absolute;left:${l}px;bottom:${b}px;width:${w}px;height:${h}px">
+ <div style="position:absolute;left:10%;right:10%;top:0;height:70%;background:radial-gradient(closest-side,rgba(var(--cue-rgb),.5),transparent)"></div>
+ ${charSlot(KIT.char(i+1),{w,h,rim:r,dark:i%3==0?.25:0,fallback:`<div style="filter:drop-shadow(${r==='left'?-4:4}px -3px 0 rgba(var(--cue-rgb),.95)) drop-shadow(0 0 22px rgba(var(--cue-rgb),.45))${i%3==0?' brightness(.7)':''}">${soldier(i%3==0?300:350,{rim:r,pose:i<2?1:0})}</div>`})}</div>`).join('');
+const P=[['KAITO',4,812,95],['OWLET',3,544,420],['MIRA',1,402,1180],['VANTA',1,287,1500]];
+document.getElementById('plates').innerHTML=P.map(([n,e,d,l],i)=>`<div class="plate glass p${i+1}" style="left:${l+40}px;bottom:${i%3==0?262:236}px"><div class="n">${n}</div><div class="s"><div><b>${e}</b><span>Elims</span></div><div><b>${d}</b><span>Dmg</span></div></div></div>`).join('');
+document.getElementById('kl').outerHTML=logoSlot();document.getElementById('wall').outerHTML=wallSlot(KIT.wallpaper(1),'filter:grayscale(var(--gray,1)) contrast(1.3) brightness(.4);-webkit-mask:linear-gradient(180deg,#000 40%,transparent 90%)');window.KIT_READY=kitResolve();
+window.onT=t=>{const k=Math.min(1,Math.max(0,(t-2.1)/0.8));document.getElementById('v2').textContent=Math.round(9*k);document.getElementById('v3').textContent=Math.round(24*k)};
+window.HOLD=6;
+</script></body></html>
