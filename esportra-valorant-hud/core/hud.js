@@ -203,7 +203,7 @@
   /** A picture that fails shows its fallback once; the swap is remembered so a redraw does not retry it. */
   const fallbackOnError = root => root.querySelectorAll('img[data-fallback]').forEach(im => { if (im.onerror) return; im.onerror = () => { im.onerror = null; im.dataset.failed = im.getAttribute('src'); im.src = im.dataset.fallback; im.classList.add('fallback'); }; });
   const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const logoOk = v => typeof v === 'string' && /^(\/air-assets\/[0-9a-f-]{36}|https:\/\/[^\s"'<>]+|\.\.\/[^\s"'<>]+)$/i.test(v);
+  const logoOk = HUD.logoOk = v => typeof v === 'string' && /^(\/air-assets\/[0-9a-f-]{36}|https:\/\/[^\s"'<>]+|\.\.\/[^\s"'<>]+)$/i.test(v);
   /** A team's logo as markup: its picture, or its tag on its colour. */
   const teamMark = (T, size) => logoOk(T.logo) ? `<img class="lg" src="${escH(T.logo)}" alt="" style="width:${size}px;height:${size}px">`
     : `<span class="lg mono-logo" style="width:${size}px;height:${size}px;--c:${escH(T.color)};font-size:${Math.round(size * .34)}px">${escH(T.tag)}</span>`;
@@ -317,7 +317,7 @@
   HUD.sceneBg = sceneBg; HUD.chrome = chrome; HUD.sceneFx = sceneFx;
   /** The map record Air sent (state.airRecord: the map the producer picked), applied over the room's live data,
       so Map result and Map breakdown can show map 1 while map 2 is live. Without a record the live data stays. */
-  const withRecord = s => {
+  const withRecord = HUD.withRecord = s => {
     const R = s.airRecord;
     if (!R || !Array.isArray(R.players) || !Array.isArray(R.teams) || !(R.map > 0)) return s;
     const v = { ...s, map: { ...s.map, number: R.map, name: R.name || s.map.name },
@@ -1021,7 +1021,7 @@
     return `<img class="win-ic" src="../core/assets/roundWinReason/${WIN_ICON[how]}.webp" alt="" width="${z}" height="${z}"${lum < 128 ? ' style="filter:brightness(0)"' : ''}>`;
   };
   HUD.roundIcon = RIC;
-  const sideOf = (s, t, r) => { const f = (s.firstSide || ['ATK', 'DEF'])[t], o = f === 'ATK' ? 'DEF' : 'ATK'; return r <= 12 ? f : r <= 24 ? o : ((r - 25) % 2 ? o : f); };
+  const sideOf = HUD.sideOf = (s, t, r) => { const f = (s.firstSide || ['ATK', 'DEF'])[t], o = f === 'ATK' ? 'DEF' : 'ATK'; return r <= 12 ? f : r <= 24 ? o : ((r - 25) % 2 ? o : f); };
   HUD.sideOf = sideOf;
   const alive = (s, t) => s.players[t].filter(p => p.alive);
   HUD.winProb = s => {                         // simple, explainable heuristic; set s.winProbOverride (0-100, team A) to drive it from a real model
