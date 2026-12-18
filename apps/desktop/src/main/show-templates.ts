@@ -2,6 +2,7 @@
 // A template holds the Rundown rows (screens, when each comes up, each one's look), the banner style and
 // the pause look. Built-in templates are the four starting points; saved ones live in store.data.showTemplates.
 import { randomUUID } from 'node:crypto';
+import { fullLookOf, isFullLook, type FullLook } from '../shared/look.ts';
 import type { BannerTheme, Match } from '../shared/api.ts';
 import { BANNER_THEMES } from '../shared/api.ts';
 import { HUD_ROW, type Preset, type RundownRow, type Section } from '../shared/autopilot.ts';
@@ -24,6 +25,8 @@ export interface ShowTemplateContext {
   pause(): PauseStyle;
   setPause(p: PauseStyle): Promise<void>;
   setTheme(t: BannerTheme): Promise<void>;
+  /** The match's full-screen look (17 Dec). */
+  setFullLook?(l: FullLook): Promise<void>;
   log(text: string): void;
 }
 
@@ -61,7 +64,7 @@ export class ShowTemplates {
     const used = this.ctx.store.data.showTemplateOf ?? {};
     const looks = new Map(this.ctx.looks().map((t) => [t.id, t.name]));
     return this.all(this.ctx.match()?.bestOf ?? 3).map((t) => ({
-      id: t.id, name: t.name, builtIn: t.id.startsWith('builtin:'), theme: t.theme, pause: t.pause,
+      id: t.id, name: t.name, builtIn: t.id.startsWith('builtin:'), theme: t.theme, pause: t.pause, fullLook: t.fullLook ?? null,
       screens: t.rows.filter((r) => r.show && r.show !== HUD_ROW).filter((r, i, a) => a.findIndex((x) => x.show === r.show) === i)
         .map((r) => ({ show: r.show!, style: r.style === 'band' ? 'band' as const : 'full' as const, look: r.template ? looks.get(r.template) ?? null : null })),
       hudLook: (() => { const id = t.rows.find((r) => r.show === HUD_ROW)?.template; return id ? looks.get(id) ?? null : null; })(),
@@ -97,6 +100,7 @@ export class ShowTemplates {
     this.ctx.replaceRows(this.fit(t, match.bestOf), t.id === builtInId('results') ? 'minimal' : 'standard');
     (this.ctx.store.data.showTemplateOf ??= {})[match.id] = t.id;
     await this.ctx.setTheme(t.theme);
+    if (t.fullLook && this.ctx.setFullLook) await this.ctx.setFullLook(t.fullLook);
     await this.ctx.setPause(t.pause);
     this.ctx.log(`Show · ${t.name}`);
   }
@@ -113,7 +117,7 @@ export class ShowTemplates {
     if (list.some((x) => x.name.toLowerCase() === name.toLowerCase() && x.id !== existing?.id)) throw new Error(`A show template is already called ${name}.`);
     if (!existing && list.length >= MAX) throw new Error(`Keep up to ${MAX} show templates; delete one first.`);
     const theme = BANNER_THEMES.includes(match.theme) ? match.theme : 'broadcast';
-    const t: ShowTemplate = { id: existing?.id ?? randomUUID(), name, rows: this.ctx.rows().map((r) => ({ ...r })), theme, pause: this.ctx.pause() };
+    const t: ShowTemplate = { id: existing?.id ?? randomUUID(), name, rows: this.ctx.rows().map((r) => ({ ...r })), theme, pause: this.ctx.pause(), fullLook: fullLookOf(match) };
     if (existing) Object.assign(existing, t); else list.push(t);
     (this.ctx.store.data.showTemplateOf ??= {})[match.id] = t.id;
     this.ctx.store.save();
@@ -159,6 +163,7 @@ export function loadShowTemplates(input: unknown): ShowTemplate[] {
   return input.filter((t) => t && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.rows)).slice(0, MAX).map((t) => ({
     id: t.id, name: String(t.name).slice(0, 40), rows: t.rows.filter((r: unknown) => r && typeof r === 'object'),
     theme: BANNER_THEMES.includes(t.theme) ? t.theme : 'broadcast', pause: ['box', 'panel', 'bar'].includes(t.pause) ? t.pause : 'box',
+    ...(isFullLook(t.fullLook) ? { fullLook: t.fullLook } : {}),
   }));
 }
 

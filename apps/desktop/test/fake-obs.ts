@@ -24,6 +24,8 @@ export class FakeObs extends EventEmitter implements ObsSocket {
   replayBuffer: boolean | 'unconfigured' = true;
   password = 'secret';
   requests: string[] = [];
+  /** Every request with its data, in order (autopilot's scene switching is checked against this). */
+  calls: Array<{ request: string; data: any }> = [];
   /** How long a transition takes before the program scene changes (0 = instant). */
   transitionMs = 0;
   private nextId = 1;
@@ -48,13 +50,14 @@ export class FakeObs extends EventEmitter implements ObsSocket {
 
   async call(request: string, data: any = {}): Promise<any> {
     this.requests.push(request);
+    this.calls.push({ request, data });
     switch (request) {
       case 'GetVersion': return { obsVersion: '31.0.0' };
       case 'GetStreamStatus': return { outputActive: this.streaming };
       case 'GetRecordStatus': return { outputActive: false };
       case 'GetSceneList': return { currentProgramSceneName: this.program, scenes: [...this.scenes.keys()].map((sceneName) => ({ sceneName })) };
       case 'GetSceneCollectionList': return { currentSceneCollectionName: 'Test collection', sceneCollections: ['Test collection'] };
-      case 'GetInputList': return { inputs: [...this.inputs].map(([inputName, i]) => ({ inputName, inputKind: i.inputKind })) };
+      case 'GetInputList': return { inputs: [...this.inputs].map(([inputName, i]) => ({ inputName, inputKind: i.inputKind, unversionedInputKind: i.inputKind.replace(/_v\d+$/, '') })) };
       case 'CreateScene': this.unique(data.sceneName); this.scenes.set(data.sceneName, []); return {};
       case 'SetSceneName': {
         this.unique(data.newSceneName);
@@ -91,6 +94,18 @@ export class FakeObs extends EventEmitter implements ObsSocket {
         this.emit('SceneItemCreated', { sceneName: data.sceneName, sourceName: data.sourceName });
         return { sceneItemId };
       }
+      case 'RemoveScene': {
+        if (!this.scenes.has(data.sceneName)) throw new Error('No scene');
+        this.scenes.delete(data.sceneName);
+        for (const list of this.scenes.values()) for (let k = list.length - 1; k >= 0; k--) if (list[k]!.sourceName === data.sceneName) list.splice(k, 1);
+        return {};
+      }
+      case 'RemoveInput': {
+        if (!this.inputs.has(data.inputName)) throw new Error('No input');
+        this.inputs.delete(data.inputName);
+        for (const list of this.scenes.values()) for (let k = list.length - 1; k >= 0; k--) if (list[k]!.sourceName === data.inputName) list.splice(k, 1);
+        return {};
+      }
       case 'RemoveSceneItem': this.scenes.set(data.sceneName, this.scenes.get(data.sceneName)!.filter((i) => i.sceneItemId !== data.sceneItemId)); return {};
       case 'SetSceneItemTransform': this.item(data.sceneName, data.sceneItemId).transform = data.sceneItemTransform; return {};
       case 'SetSceneItemIndex': this.item(data.sceneName, data.sceneItemId).index = data.sceneItemIndex; return {};
@@ -109,7 +124,10 @@ export class FakeObs extends EventEmitter implements ObsSocket {
         this.preview = data.sceneName;
         this.emit('CurrentPreviewSceneChanged', { sceneName: data.sceneName });
         return {};
-      case 'SetCurrentProgramScene': this.program = data.sceneName; this.emit('CurrentProgramSceneChanged', { sceneName: data.sceneName }); return {};
+      case 'GetCurrentProgramScene': return { currentProgramSceneName: this.program, sceneName: this.program };
+      case 'SetCurrentProgramScene':
+        if (!this.scenes.has(data.sceneName)) throw new Error(`No scene called ${data.sceneName}`);
+        this.program = data.sceneName; this.emit('CurrentProgramSceneChanged', { sceneName: data.sceneName }); return {};
       case 'GetSceneTransitionList': return { currentSceneTransitionName: this.currentTransition, transitions: this.transitions };
       case 'SetCurrentSceneTransition':
         this.currentTransition = data.transitionName;

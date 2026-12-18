@@ -18,6 +18,27 @@ export interface Look {
   break: 'classic' | 'frame';
 }
 
+/** The look of a show's full screens (17 Dec, approved mocks immersive and immersive-game): `game` is the game's own
+ *  identity (PUBG MOBILE Esports yellow and full-colour kit art; VALORANT red, navy and off-white), `esportra` is
+ *  Esportra's stage black, ink and rose light over graded game art, `classic` is what came before (Valorant's current
+ *  full screens, PUBG MOBILE's Hot Drop themes). The in-game HUDs never change with it. A show saved before has none:
+ *  classic, so nothing on air changes; new shows start on the Game look. */
+export const FULL_LOOKS = ['game', 'esportra', 'classic'] as const;
+export type FullLook = (typeof FULL_LOOKS)[number];
+export const FULL_LOOK_NAME: Record<FullLook, string> = { game: 'Game', esportra: 'Esportra', classic: 'Current' };
+export const NEW_SHOW_LOOK: FullLook = 'game';
+export const isFullLook = (v: unknown): v is FullLook => typeof v === 'string' && (FULL_LOOKS as readonly string[]).includes(v);
+/** The look of a saved show: what it says, else classic (saves from before 17 Dec). */
+export const fullLookOf = (x: { fullLook?: unknown; full?: unknown } | null | undefined): FullLook => {
+  const v = x ? (x.fullLook ?? x.full) : undefined;
+  return isFullLook(v) ? v : 'classic';
+};
+/** Checks a look from the interface; throws a plain message when it is not one of the three. */
+export function validFullLook(v: unknown): FullLook {
+  if (!isFullLook(v)) throw new Error('Choose the Game, Esportra or Current look.');
+  return v;
+}
+
 export const DEFAULT_LOOK: Look = { timer: { dx: 0, width: 160, plate: '#17181e' }, pause: 'box', break: 'classic' };
 
 /** Graphics with an over-the-game version (core/bands.js `HUD.BANDS`), by screen id. */

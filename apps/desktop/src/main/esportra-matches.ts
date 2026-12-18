@@ -21,7 +21,7 @@ export interface EsportraContext {
   /** Throws while switching match would change graphics on air. */
   assertCanSwitch(): void;
   /** The event, stage and switch lists a new match of this tournament starts with. */
-  carryOver(tournamentId: string | null, tournamentName: string): Pick<Match, 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff' | 'theme'>;
+  carryOver(tournamentId: string | null, tournamentName: string): Pick<Match, 'eventId' | 'stage' | 'talentOff' | 'sponsorsOff' | 'theme' | 'fullLook'>;
   library(): Library;
   save(): void;
   syncEngine(): Promise<void>;

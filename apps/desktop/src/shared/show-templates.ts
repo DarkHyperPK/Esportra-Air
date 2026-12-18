@@ -26,6 +26,8 @@ export interface ShowTemplate {
   rows: RundownRow[];
   theme: BannerTheme;
   pause: PauseStyle;
+  /** The full screens' look (17 Dec); absent on built-ins and older templates: applying one keeps the match's look. */
+  fullLook?: import('./look.ts').FullLook;
 }
 
 /** What the interface shows of a template. */
@@ -35,6 +37,8 @@ export interface ShowTemplateView {
   builtIn: boolean;
   theme: BannerTheme;
   pause: PauseStyle;
+  /** The full screens' look it carries, if any. */
+  fullLook: import('./look.ts').FullLook | null;
   /** The full-screen and scene screens in it, in show order, with their look. */
   screens: Array<{ show: string; style: 'full' | 'band'; look: string | null }>;
   /** The saved look of the in-game HUD, if any. */

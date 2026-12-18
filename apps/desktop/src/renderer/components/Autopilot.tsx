@@ -63,7 +63,7 @@ export function AutopilotCard({ s, run }: { s: Snapshot; run: Run }) {
       <section className="panel" aria-label="Autopilot">
         <div className="head"><Cap>Autopilot</Cap><Tally kind="off">Off</Tally></div>
         <div className="body-pad stack" style={{ gap: 10 }}>
-          <p className="muted" style={{ fontSize: 12.5 }}>Graphics change only when you take them. Autopilot follows the match and puts the right full-screen graphic up after a hold window you can stop. OBS scenes are never switched.</p>
+          <p className="muted" style={{ fontSize: 12.5 }}>Graphics change only when you take them. Autopilot follows the match and puts the right full-screen graphic up after a hold window you can stop. OBS scenes are switched only if you turn that on (OBS panel).</p>
           {a.resumeAt ? (
             <>
               <button className="btn primary" disabled={!!s.autopilotBlock} onClick={() => void run(() => air.autopilotStart())}>Resume autopilot at {a.resumeAt}</button>
@@ -79,7 +79,7 @@ export function AutopilotCard({ s, run }: { s: Snapshot; run: Run }) {
   const held = next?.heldBy === 'operator';
   return (
     <section className={`panel autopilot ${a.paused ? 'paused' : ''}`} aria-label="Autopilot">
-      <div className="head"><Cap>Autopilot</Cap>{a.paused ? <Tally kind="covered">Paused</Tally> : <Tally kind="ok">On</Tally>}<button className="btn quiet small" onClick={() => void run(() => air.autopilotStop())}>Run manually</button></div>
+      <div className="head"><Cap>Autopilot</Cap>{s.obs.sceneSwitch && <span className="mx-st ok" title="Autopilot cuts between Air's three OBS scenes"><i className="dot ok" />Autopilot switches scenes</span>}{a.paused ? <Tally kind="covered">Paused</Tally> : <Tally kind="ok">On</Tally>}<button className="btn quiet small" onClick={() => void run(() => air.autopilotStop())}>Run manually</button></div>
       <div className="body-pad stack" style={{ gap: 12 }}>
         {a.paused && (
           <div className="paused-tile" role="status">

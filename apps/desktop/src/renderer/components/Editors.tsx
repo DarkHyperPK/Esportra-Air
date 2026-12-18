@@ -7,13 +7,14 @@ import { ROLE_NAME, SPACE_NAME, SPONSOR_SPACES, SPONSOR_TIERS, TALENT_ROLES, TIE
 import { air } from '../bridge.ts';
 import type { Run } from '../App.tsx';
 import { useEscape } from './Dialogs.tsx';
+import { Help } from './Help.tsx';
 import { ImagePick } from './MatchEditors.tsx';
 
-export function EditorDrawer({ title, close, children, footer }: { title: string; close: () => void; children: ReactNode; footer: ReactNode }) {
+export function EditorDrawer({ title, close, children, footer, className }: { title: string; close: () => void; children: ReactNode; footer: ReactNode; className?: string }) {
   const ref = useEscape(close);
   return (
     <div className="scrim right" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div className="editor" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
+      <div className={`editor${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <header><h2 className="title-md">{title}</h2><button className="btn quiet small" onClick={close} aria-label="Close">Esc</button></header>
         <div className="editor-body">{children}</div>
         <footer>{footer}</footer>
@@ -82,7 +83,7 @@ export function PersonEditor({ s, run, event, person, close }: { s: Snapshot; ru
       {kind === 'obs' && (
         <label className="field"><span>OBS source</span>
           <input value={source} onChange={(e) => setSource(e.target.value)} list="obs-video-inputs" maxLength={120} placeholder="e.g. Desk cam 2" />
-          <datalist id="obs-video-inputs">{s.obs.videoInputs.map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id="obs-video-inputs">{s.obs.captures.map((c) => <option key={c.name} value={c.name} />)}</datalist>
         </label>
       )}
       {kind === 'none' && <span className="muted">Their photo is shown wherever their camera would be.</span>}
@@ -120,10 +121,9 @@ export function SponsorEditor({ s, run, event, sponsor, close }: { s: Snapshot; 
           {d.video && <button type="button" className="btn" onClick={() => setD((x) => ({ ...x, video: '' }))}>Remove</button>}
         </div>
       </div>
-      <span className="faint t-xs" style={{ marginTop: -8 }}>A file on this PC. Air adds it to the break scene in OBS when you go live.</span>
+      <span className="faint t-xs" style={{ marginTop: -8 }}>A file on this PC, added to the break scene in OBS.</span>
       <div className="stack" style={{ gap: 8 }}>
-        <span className="field-label">Spaces they bought</span>
-        <span className="faint t-xs">Tick each one. A space can have its own logo; otherwise the main logo is used. The rotator rotates every sponsor that bought it.</span>
+        <span className="field-label title-row">Spaces they bought<Help label="sponsor spaces">Tick each one. A space can have its own logo; otherwise the main logo is used. The rotator rotates every sponsor that bought it.</Help></span>
         <div className="sp-spaces">
           {SPONSOR_SPACES.map((k) => {
             const on = !!d.spaces[k];

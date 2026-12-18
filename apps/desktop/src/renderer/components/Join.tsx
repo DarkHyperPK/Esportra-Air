@@ -3,6 +3,7 @@ import type { Snapshot } from '../../shared/api.ts';
 import { formatCode, type PcRole } from '../../shared/join.ts';
 import { air } from '../bridge.ts';
 import { Cap, Tally } from './ui.tsx';
+import { Help } from './Help.tsx';
 
 type Run = (fn: () => Promise<Snapshot | void>) => Promise<boolean>;
 
@@ -17,7 +18,7 @@ export function JoinPanel({ s, run }: { s: Snapshot; run: Run }) {
       <div className="head"><Cap>Observer and player PCs</Cap>{j.enabled ? <Tally kind="live">Open</Tally> : <Tally kind="off">Off</Tally>}</div>
       <div className="body-pad stack" style={{ gap: 12 }}>
         <div className="row-item" style={{ padding: 0, border: 0 }}>
-          <span><b>Allow other PCs on this network to join</b><br /><span className="muted" style={{ fontSize: 12 }}>Opens one port on this PC while it is on. Game data stays on your local network.</span></span>
+          <span><b>Allow other PCs on this network to join</b><br /><span className="muted" style={{ fontSize: 12 }}>Game data stays on your local network.</span></span>
           <button className="switch" role="switch" aria-checked={j.enabled} aria-label="Allow other PCs to join" onClick={() => void run(() => air.joinSet(!j.enabled))} />
         </div>
         {j.enabled && j.code && (
@@ -46,7 +47,7 @@ export function JoinPanel({ s, run }: { s: Snapshot; run: Run }) {
                 </div>
               )}
             </div>
-            <p className="muted" style={{ fontSize: 12 }}>A joined PC can only add game data to the match you have selected. It cannot see or change your graphics. Windows may ask to allow Air through its firewall the first time: allow it on private networks only.</p>
+            <p className="muted title-row" style={{ fontSize: 12 }}>A joined PC can only add game data.<Help label="joined PCs">It adds game data to the match you have selected and cannot see or change your graphics. Joining opens one port on this PC while it is on. Windows may ask to allow Air through its firewall the first time: allow it on private networks only.</Help></p>
           </>
         )}
         {j.error && <p style={{ color: 'var(--bad)', fontSize: 12.5 }}>{j.error}</p>}
@@ -66,7 +67,7 @@ export function PcModeCard({ s, run }: { s: Snapshot; run: Run }) {
           <button aria-pressed={s.mode === 'production'} disabled={capturing} onClick={() => void run(() => air.setMode('production'))}>Production</button>
           <button aria-pressed={s.mode === 'capture'} disabled={capturing} onClick={() => void run(() => air.setMode('capture'))}>Capture-only</button>
         </div>
-        <p className="muted" style={{ fontSize: 12.5 }}>Production runs the show: graphics, OBS and the console. Capture-only is for an observer’s PC or a player’s PC: it reads the game and sends the data to the producer’s Air on your network. {capturing ? 'Stop game capture to change this.' : ''}</p>
+        <p className="muted title-row" style={{ fontSize: 12.5 }}>{capturing ? 'Stop game capture to change this.' : 'Production runs the show; Capture-only feeds it.'}<Help label="what this PC does">Production runs the show: graphics, OBS and the console. Capture-only is for an observer’s PC or a player’s PC: it reads the game and sends the data to the producer’s Air on your network.</Help></p>
       </div>
     </section>
   );
@@ -104,7 +105,7 @@ export function CaptureOnlyScreen({ s, run, askCapture }: { s: Snapshot; run: Ru
                 <button type="button" aria-pressed={role === 'observer'} disabled={s.feed.state === 'live' || s.feed.state === 'waiting'} onClick={() => setRole('observer')}>Observer</button>
                 <button type="button" aria-pressed={role === 'player'} disabled={s.feed.state === 'live' || s.feed.state === 'waiting'} onClick={() => setRole('player')}>Player</button>
               </div>
-              <p className="muted" style={{ fontSize: 12.5 }}>{role === 'player' ? 'A player PC sends only that player’s own health and abilities.' : 'The observer PC sends the match: scoreboard, rounds, kills, spike.'}</p>
+              <p className="muted" style={{ fontSize: 12.5 }}>{role === 'player' ? 'Sends only that player’s own data.' : 'Sends the match: scoreboard, rounds, kills, spike.'}</p>
               <div className="grid2">
                 <label className="field"><span>Producer’s address</span><input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="192.168.1.40:5301" required autoComplete="off" /></label>
                 <label className="field"><span>Join code</span><input value={code} onChange={(e) => setCode(e.target.value)} placeholder="K7M-4QX" required autoComplete="off" maxLength={14} /></label>
