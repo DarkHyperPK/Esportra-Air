@@ -66,8 +66,10 @@ async function audit(page, graphic) {
   let gaps = 0;
   const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
   for (const g of graphics.filter((x) => !only || x === only)) {
-    // PUBG MOBILE full screens are audited in all three looks: current, Game and Esportra (17 Dec, core/br-im.js).
-    const looks = /^br-.*\|full$/.test(g) ? ['', 'game', 'esportra'] : [''];
+    // Full screens with the looks' layers (PUBG MOBILE 17 Dec, core/br-im.js; VALORANT 18 Dec, core/val-im.js) are
+    // audited in all three looks: current, Game and Esportra.
+    const withLooks = await page.evaluate((x) => window.AirTemplates.partsOf(x).some((p) => p[0] === 'im'), g);
+    const looks = withLooks ? ['', 'game', 'esportra'] : [''];
     for (const look of looks) for (const sample of SAMPLES[g] || ['']) {
       const q = new URLSearchParams({ preview: '1', screen: '1', ...(sample && g === 'hud' ? { sample } : {}), ...(sample && g !== 'hud' ? { mode: sample } : {}), ...(look ? { look } : {}) });
       await page.goto(`${base}${PAGE(g)}.html?${q}`);

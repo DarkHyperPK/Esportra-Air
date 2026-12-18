@@ -90,6 +90,39 @@ X = {
   ],
 }
 
+# VALORANT full screens in the Game and Esportra looks (18 Dec, core/val-im.js): one layer "im" with its layers on
+# every Valorant full screen. They are on the page only in those looks (the parts audit checks each in both).
+VIM = [
+  ('im', 'Game and Esportra looks', '.im'), ('im.background', 'Background picture', '.vi-bga'), ('im.light', 'Light', '.im-lit, .vi-bloom, .vi-glow, .im-burst'), ('im.rays', 'Rays', '.im-rays'),
+  ('im.shade', 'Shade', '.im-shade, .vi-vsh, .vi-mps, .vi-scs, .vi-lms, .vi-pcsh'), ('im.floor', 'Floor grid', '.vi-floorgrid'),
+  ('im.agents', 'Agents', '.vi-ag'), ('im.agent', 'Agent pictures', '.vi-ag .im-art'), ('im.rim', 'Rim light', '.vi-ag .im-rim'), ('im.glow', 'Agent glow', '.vi-ag .im-glow'),
+  ('im.particles', 'Particles', '.im-pt i'), ('im.sweep', 'Light sweep', '.im-sweep'), ('im.vignette', 'Vignette', '.im-vig'), ('im.grain', 'Grain', '.im-grain'),
+  ('im.top', 'Top bar', '.im-top'), ('im.mark', 'Mark', '.vi-mk'), ('im.wordmark', 'Esportra wordmark', '.im-word, .vi-wm'), ('im.sep', 'Top bar line', '.im-top .im-sep'), ('im.event', 'Event line', '.im-ev'),
+  ('im.ticks', 'Tick ruler', '.vi-ticks i'), ('im.corner', 'Top right line', '.im-trc .im-cap, .im-live'),
+  ('im.bottom', 'Footer', '.im-bot'), ('im.footline', 'Footer line', '.im-fl'), ('im.rule', 'Footer rule', '.im-rule'), ('im.presented', 'Presented by', '.im-pl', W), ('im.sponsor', 'Sponsors', '.im-spl, .im-spn'),
+  ('im.marks', 'Corner brackets', '.vi-br, .vi-lbar'),
+  ('im.kicker', 'Kicker', '.im-kick'), ('im.tick', 'Kicker mark', '.im-tick'), ('im.title', 'Title', '.im-h', W), ('im.note', 'Waiting note', '.im-none', W),
+  ('im.caps', 'Labels', '.im-cap, .vi-pch span'), ('im.glass', 'Panels', '.im-glass'), ('im.logos', 'Team logos', '.im-mono'), ('im.teams', 'Team names', '.vi-tn, .vi-itn, .vi-wn, .vi-ser > b, .vi-bsc, .vi-champ b'),
+  ('im.tags', 'Tags', '.vi-tag, .vi-side, .vi-stamp'), ('im.diamonds', 'Map wins', '.vi-dia'), ('im.colon', 'Colons', '.vi-colon, .im-count .col i, .vi-dash'),
+  ('im.count', 'Countdown', '.im-count .d'), ('im.message', 'Message', '.vi-msg'), ('im.vs', 'VS', '.vi-vsw, .vi-ivs, .vi-v', W),
+  ('im.mapcards', 'Map cards', '.vi-mp'), ('im.mappics', 'Map pictures', '.vi-mpa, .vi-vart, .vi-sca, .vi-lma'), ('im.mapnames', 'Map names', '.vi-mp b, .vi-vmn, .vi-scm, .vi-lmm'), ('im.mapnotes', 'Map notes', '.vi-mp em'),
+  ('im.cards', 'Veto cards', '.vi-vc'), ('im.strike', 'Ban strikes', '.vi-strike'), ('im.cardfoot', 'Card team lines', '.vi-vft'), ('im.cardteam', 'Card teams', '.vi-vft b'), ('im.cardnote', 'Card notes', '.vi-vft em'),
+  ('im.decider', 'Decider number', '.vi-dno'), ('im.divider', 'Team divider', '.vi-vdiv'),
+  ('im.players', 'Player cards', '.vi-pc'), ('im.playerbg', 'Card colour', '.vi-pcbg'), ('im.playername', 'Player names', '.vi-pcn b, .vi-musn b'), ('im.playerline', 'Card lines', '.vi-pcl'),
+  ('im.mapcard', 'Map card', '.vi-lm'), ('im.series', 'Series score', '.vi-lsc b, .vi-sbn, .vi-bsc b, .vi-sn'),
+  ('im.score', 'Score', '.vi-sc .w, .vi-sc .l'), ('im.slash', 'Score slash', '.vi-sl'), ('im.statbar', 'Stats bar', '.vi-rbar'), ('im.mvp', 'MVP', '.vi-mvp'), ('im.mvpicon', 'MVP agent', '.vi-mvpi'), ('im.mvpname', 'MVP name', '.vi-mvpn'),
+  ('im.stats', 'Stat cells', '.vi-rs'), ('im.values', 'Numbers', '.vi-rv b, .vi-tile b, .vi-c, .vi-br2 > b, .vi-pvr > b, .vi-scr b'), ('im.small', 'Small numbers', '.vi-rv small, .vi-c small'),
+  ('im.seriescards', 'Series cards', '.vi-sc2'), ('im.result', 'Map results', '.vi-scr em'),
+  ('im.rows', 'Rows', '.vi-tr, .vi-hr, .vi-scr2, .vi-pvr'), ('im.rank', 'Ranks', '.vi-r'), ('im.rowname', 'Names', '.vi-n'), ('im.head', 'Column heads', '.vi-th span, .vi-hr.h span'),
+  ('im.race', 'MVP race', '.vi-race'), ('im.racename', 'MVP race name', '.vi-rn'), ('im.tiles', 'Stat tiles', '.vi-tile'), ('im.quote', 'Quote', '.vi-q'), ('im.roster', 'Roster', '.vi-roster span'),
+  ('im.rounds', 'Round cells', '.vi-rc'), ('im.roundno', 'Round numbers', '.vi-rc em'), ('im.roundicon', 'Round icons', '.vi-rc b'), ('im.half', 'Half line', '.vi-half'),
+  ('im.bars', 'Bars', '.vi-bb'), ('im.barfill', 'Bar fills', '.vi-bb i'), ('im.sidenote', 'Side switch', '.vi-note b'),
+  ('im.times', 'Times', '.vi-tm'), ('im.matches', 'Matches', '.vi-sct b, .vi-lab'),
+]
+for g in ['holding|full', 'match-intro|full', 'map-veto|full', 'agent-select|full', 'map-result|full', 'series|full', 'halftime|full', 'standings|full', 'player-profile|full', 'champion|full', 'schedule|full']:
+  X.setdefault(g, [])
+  X[g] = X[g] + VIM
+
 root = pathlib.Path(__file__).resolve().parents[1]
 ts = root / 'src/shared/templates.ts'
 js = root.parents[1] / 'esportra-valorant-hud/core/templates.js'

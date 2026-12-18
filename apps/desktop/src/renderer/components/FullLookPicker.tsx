@@ -36,7 +36,7 @@ export function FullLookPicker({ s, lobby, run, label = 'Look of the full screen
     <div className="hud-adjust-body full-look">
       <span className="t-sm row-gap">{label}<Help label="Full-screen looks">
         {WHAT.game} {WHAT.esportra} {WHAT.classic} The in-game HUD keeps its own look.
-        {cur.lobby ? ' The PUBG MOBILE kit asks for its art unchanged; the Esportra look grades it, so check it with the PUBG MOBILE Esports team before a licensed show.' : ' Valorant’s Game and Esportra full screens follow in the next update; until then Valorant shows the current ones.'}
+        {cur.lobby ? ' The PUBG MOBILE kit asks for its art unchanged; the Esportra look grades it, so check it with the PUBG MOBILE Esports team before a licensed show.' : ' The Game look uses VALORANT’s red and navy with full-colour map and agent art; no Riot logo is drawn. The overlay bar versions keep their own look.'}
       </Help></span>
       <span className="rb-chips" role="radiogroup" aria-label={label}>
         {FULL_LOOKS.map((v) => (
