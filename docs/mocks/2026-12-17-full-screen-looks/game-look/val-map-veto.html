@@ -1,0 +1,63 @@
+<!doctype html><html data-game="val"><head><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><link rel="stylesheet" href="fonts-val.css"><link rel="stylesheet" href="game.css"><script src="lib.js"></script><script src="game.js"></script>
+<style>
+.row{position:absolute;left:72px;right:72px;top:318px;height:520px;display:flex;gap:14px;align-items:flex-end;-webkit-box-reflect:below 6px linear-gradient(transparent 72%,rgba(255,255,255,.18))}
+.card{position:relative;width:208px;height:470px;overflow:hidden;background:#0d0d10;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+.card .art{background-size:cover;background-position:50% 50%}
+.card.ban .lt{opacity:.25}.card.ban .art{filter:grayscale(var(--gray,1)) contrast(1.2) brightness(.32)}
+.card.pick .art{filter:grayscale(var(--gray,1)) contrast(1.2) brightness(.7)}
+.card .lt{position:absolute;inset:0;mix-blend-mode:overlay;background:linear-gradient(180deg,rgba(var(--cue-rgb),.7),transparent 55%)}
+.card .fd{position:absolute;inset:0;background:linear-gradient(0deg,rgba(var(--bg-rgb),.96) 4%,rgba(var(--bg-rgb),.4) 40%,transparent 62%)}
+.card .no{position:absolute;left:18px;top:18px;font-family:M;font-weight:600;font-size:16px;letter-spacing:.16em;color:var(--i70)}
+.card .act{position:absolute;right:16px;top:16px;font-family:M;font-weight:700;font-size:16px;letter-spacing:.18em;text-transform:uppercase;padding:6px 10px;background:rgba(var(--bg-rgb),.7);border:1px solid var(--i30)}
+.card.pick .act{background:var(--ink);color:var(--stage);border-color:var(--ink)}
+.card .nm{position:absolute;left:18px;right:12px;bottom:90px;font-weight:900;font-size:38px;line-height:.9;text-transform:uppercase;letter-spacing:-.02em}
+.card.ban .nm{color:var(--i50)}
+.card .by{position:absolute;left:18px;right:16px;bottom:20px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--i12);padding-top:14px}
+.card .by b{font-weight:800;font-size:20px;letter-spacing:.02em}
+.card .by .cap{font-size:15px;margin-top:2px;letter-spacing:.04em;white-space:nowrap}
+.slash{position:absolute;left:-40px;right:-40px;top:46%;height:3px;background:var(--rose);transform:rotate(-62deg);box-shadow:0 0 18px var(--rose);opacity:.8}
+.card.dec{width:420px;height:520px;outline:none}
+.card.dec .art{filter:grayscale(var(--gray,1)) contrast(1.25) brightness(.9)}
+.card.dec .lt{background:radial-gradient(ellipse 90% 60% at 70% 10%,rgba(var(--cue-rgb),.95),transparent 70%)}
+.card.dec .nm{font-size:88px;bottom:96px}
+.frameglow{position:absolute;inset:0;border:3px solid var(--rose);clip-path:inherit;box-shadow:inset 0 0 60px rgba(var(--cue-rgb),.5)}
+.team{display:flex;align-items:center;gap:18px}
+.team .n{font-weight:800;font-size:34px;text-transform:uppercase;line-height:1}
+@keyframes up{from{opacity:0;transform:translateY(50px)}to{opacity:1;transform:none}}
+</style></head><body>
+<div class="frame">
+ <div class="art" style="background-image:url(art/map-abyss-splash.png);filter:grayscale(var(--gray,1)) contrast(1.3) brightness(.38) blur(3px);transform:scale(1.06)"></div>
+ <div class="lit" style="--x:70%;--y:0%"></div>
+ <div class="bloom" style="--x:72%;--y:50%"></div>
+ <div class="L" style="background:linear-gradient(180deg,rgba(var(--bg-rgb),.9) 0%,rgba(var(--bg-rgb),.35) 30%,rgba(var(--bg-rgb),.3) 70%,rgba(var(--bg-rgb),.95) 100%)"></div>
+ <div class="L" style="top:760px;background:linear-gradient(rgba(var(--ink-rgb),.06) 1px,transparent 1px) 0 0/100% 40px,linear-gradient(90deg,rgba(var(--ink-rgb),.06) 1px,transparent 1px) 0 0/80px 100%;transform:perspective(600px) rotateX(62deg);transform-origin:50% 0;opacity:.7"></div>
+ <div id="pt"></div>
+ <div class="sweep" style="--sx:58%"></div>
+ <div class="vig"></div><div class="grain"></div>
+ <div id="top"></div>
+ <div style="position:absolute;left:72px;top:122px">
+  <div class="mono" style="color:var(--rose);font-size:20px"><span class="tick"></span>Grand final · Best of 3 · Veto complete</div>
+  <div class="huge" style="font-size:132px;margin-top:14px">Map veto</div>
+ </div>
+ <div style="position:absolute;right:72px;top:150px;display:flex;align-items:center;gap:30px">
+  <div class="team" style="text-align:right"><div><div class="n">Night Owls</div><div class="cap" style="margin-top:8px">Team A · went first</div></div><div id="mA"></div></div>
+  <div style="width:1px;height:70px;background:var(--i30)"></div>
+  <div class="team"><div id="mB"></div><div><div class="n">Crimson Five</div><div class="cap" style="margin-top:8px">Team B</div></div></div>
+ </div>
+ <div class="L" style="background:radial-gradient(ellipse 18% 40% at 84% 56%,rgba(var(--cue-rgb),.45),transparent 70%);mix-blend-mode:screen"></div><div class="row" id="row"></div>
+ <div class="bot"><div class="cap">Series 0–0 · Map 1 Lotus · 18:20 CET</div><div class="rule"></div><div class="cap">Presented by</div><div class="kit">Sponsor slot</div></div>
+</div>
+<script>
+document.getElementById('top').outerHTML=chromeTop('<div class="mono live" style="color:var(--i70)">Live</div>');
+document.getElementById('mA').innerHTML=mono('NWL',76);document.getElementById('mB').innerHTML=mono('CRF',76,'rose');
+document.getElementById('pt').innerHTML=particles(60,11,{kind:'dust',rose:.4,max:6,y0:200,h:700});
+const steps=[['ban','ascent','NWL','Banned'],['ban','bind','CRF','Banned'],['pick','lotus','NWL','Picked · map 1'],['pick','sunset','CRF','Picked · map 2'],['ban','haven','NWL','Banned'],['ban','icebox','CRF','Banned'],['dec','abyss','','Map 3 · NWL attack']];
+document.getElementById('row').innerHTML=steps.map(([k,m,t,l],i)=>{
+ const act=k==='dec'?'Decider':k==='ban'?'Ban':'Pick';
+ const by=k==='dec'?`<div style="width:44px;height:44px;border:2px solid var(--rose);display:grid;place-items:center;font-weight:900;color:var(--rose);font-size:20px">3</div><div><b>Decider</b><div class="cap">${l}</div></div>`
+  :`${mono(t,40,k==='pick'?(t==='CRF'?'rose':'solid'):'line')}<div><b>${t}</b><div class="cap">${l}</div></div>`;
+ return `<div class="card ${k}" style="animation:up .6s cubic-bezier(.2,.9,.2,1) ${.1+i*.09}s both"><div class="art" style="background-image:url(art/map-${m}-splash.png)"></div><div class="lt"></div><div class="fd"></div>
+ ${k==='ban'?'<div class="slash"></div>':''}${k==='dec'?'<div class="frameglow"></div>':''}
+ <div class="no">0${i+1}</div><div class="act"${k==='dec'?' style="background:var(--rose);border-color:var(--rose)"':''}>${act}</div><div class="nm">${m}</div><div class="by">${by}</div></div>`}).join('');
+window.HOLD=5;
+</script></body></html>

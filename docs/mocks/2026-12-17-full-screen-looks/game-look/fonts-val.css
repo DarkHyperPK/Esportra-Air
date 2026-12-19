@@ -1,0 +1,7 @@
+/* VALORANT stand-in for Tungsten/DIN: Barlow Condensed */
+@font-face{font-family:P;src:url(fonts/BarlowCondensed-ExtraBold.woff2);font-weight:900}
+@font-face{font-family:P;src:url(fonts/BarlowCondensed-ExtraBold.woff2);font-weight:800}
+@font-face{font-family:P;src:url(fonts/BarlowCondensed-Bold.woff2);font-weight:700}
+@font-face{font-family:P;src:url(fonts/BarlowCondensed-SemiBold.woff2);font-weight:600}
+@font-face{font-family:P;src:url(fonts/BarlowCondensed-SemiBold.woff2);font-weight:500}
+@font-face{font-family:M;src:url(fonts/BarlowCondensed-SemiBold.woff2);font-weight:100 900}

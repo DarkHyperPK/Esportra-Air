@@ -1,0 +1,37 @@
+/* Variant B: the game's own identity. Loaded after lib.css; <html data-game="pubg|val"> */
+
+:root[data-game=pubg]{--rim:.45;--rimglow:1;--agtint:.35;--bg:#0C0C0D;--bg-rgb:12,12,13;--ink:#FFFFFF;--ink-rgb:255,255,255;--cue:#FFB60E;--cue-rgb:255,182,14;--gray:0;--panel:#161616}
+:root[data-game=val]{--rim:.4;--rimglow:.8;--agtint:.4;--bg:#0F1923;--bg-rgb:15,25,35;--ink:#ECE8E1;--ink-rgb:236,232,225;--cue:#FF4655;--cue-rgb:255,70,85;--gray:0;--panel:#16232F}
+
+[data-game=pubg] .mono,[data-game=pubg] .cap,[data-game=pubg] .kit{font-size:20px;letter-spacing:.12em}
+[data-game=val] .mono,[data-game=val] .cap,[data-game=val] .kit{font-size:21px;letter-spacing:.16em}
+[data-game=pubg] .mono,[data-game=val] .mono{font-weight:700}
+
+/* full-colour art: the light is a warm/red wash, not a duotone */
+[data-game] .lit{opacity:.35}
+[data-game] .bloom{opacity:.6}
+[data-game=pubg] .huge{letter-spacing:-.01em;line-height:.88}
+[data-game=val] .huge{letter-spacing:.005em;line-height:.86}
+[data-game=pubg] .xb{letter-spacing:0}
+[data-game=val] .xb{letter-spacing:.01em}
+/* PUBG gold lettering for the big titles */
+[data-game=pubg] .chromeText{background:linear-gradient(180deg,#FFF3C4 0%,#FFD25A 38%,#FFB60E 55%,#D98A00 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55))}
+[data-game=val] .chromeText{background:none;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+/* panels */
+[data-game=pubg] .glass{background:linear-gradient(180deg,rgba(22,22,22,.92),rgba(12,12,13,.94));box-shadow:inset 4px 0 0 var(--cue)}
+[data-game=val] .glass{background:rgba(15,25,35,.9);box-shadow:inset 0 3px 0 var(--cue)}
+[data-game=val] .cut{clip-path:polygon(0 0,100% 0,100% 100%,18px 100%,0 calc(100% - 18px))}
+[data-game] .tick{border-radius:0}
+[data-game=pubg] .tick{width:28px;height:8px;transform:skewX(-20deg) translateY(-3px)}
+[data-game=val] .tick{width:6px;height:18px;transform:translateY(2px)}
+[data-game=pubg] .sweep{background:linear-gradient(90deg,transparent,rgba(255,220,140,.08) 40%,rgba(255,230,170,.18) 50%,rgba(255,220,140,.08) 60%,transparent)}
+[data-game=val] .sweep{background:linear-gradient(90deg,transparent,rgba(236,232,225,.06) 40%,rgba(236,232,225,.14) 50%,rgba(236,232,225,.06) 60%,transparent)}
+[data-game] .grain{opacity:.35}
+
+/* decorations injected by game.js */
+.gdeco{position:absolute;inset:0;pointer-events:none;z-index:50}
+.hazard{position:absolute;height:14px;background:repeating-linear-gradient(-45deg,var(--cue) 0 12px,transparent 12px 24px);opacity:.9}
+.vbr{position:absolute;width:34px;height:34px;border-color:var(--ink);border-style:solid;opacity:.55}
+.vticks{position:absolute;display:flex;gap:6px}
+.vticks i{width:2px;height:12px;background:var(--ink);opacity:.5}
+.vticks i:nth-child(5n){height:20px;opacity:.9;background:var(--cue)}

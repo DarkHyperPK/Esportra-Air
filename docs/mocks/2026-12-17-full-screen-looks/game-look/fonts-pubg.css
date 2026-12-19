@@ -1,0 +1,7 @@
+/* PUBG MOBILE stand-in for the kit's licensed font: Roboto Condensed italic for display, upright for labels */
+@font-face{font-family:P;src:url(fonts/RobotoCondensed-900-italic.woff2);font-weight:900}
+@font-face{font-family:P;src:url(fonts/RobotoCondensed-800-italic.woff2);font-weight:800}
+@font-face{font-family:P;src:url(fonts/RobotoCondensed-800-italic.woff2);font-weight:700}
+@font-face{font-family:P;src:url(fonts/RobotoCondensed-800-normal.woff2);font-weight:600}
+@font-face{font-family:P;src:url(fonts/RobotoCondensed-700-normal.woff2);font-weight:500}
+@font-face{font-family:M;src:url(fonts/RobotoCondensed-700-normal.woff2);font-weight:100 900}

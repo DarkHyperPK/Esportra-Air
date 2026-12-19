@@ -1,0 +1,57 @@
+<!doctype html><html data-game="val"><head><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><link rel="stylesheet" href="fonts-val.css"><link rel="stylesheet" href="game.css"><script src="lib.js"></script><script src="game.js"></script>
+<style>
+.score{display:flex;align-items:flex-end;gap:10px;line-height:.8}
+.score .w{font-size:340px;font-weight:900;letter-spacing:-.05em}
+.score .d{font-size:120px;font-weight:900;color:var(--rose);margin:0 10px 92px}
+.score .l{font-size:340px;font-weight:900;letter-spacing:-.05em;color:transparent;-webkit-text-stroke:3px rgba(var(--ink-rgb),.4)}
+.stats{position:absolute;left:72px;right:72px;bottom:110px;display:flex;gap:0;height:132px}
+.st{flex:1;padding:20px 28px;border-left:1px solid var(--i12)}
+.st:first-child{border-left:0}
+.st .v{font-size:50px;font-weight:800;line-height:1;margin-top:12px}
+.st .v small{font-size:22px;color:var(--i50);font-weight:700;margin-left:6px}
+.mvp{flex:1.7;display:flex;gap:20px;align-items:center;background:linear-gradient(90deg,rgba(var(--cue-rgb),.28),rgba(var(--cue-rgb),0));border-left:4px solid var(--rose) !important}
+.pip{width:22px;height:22px;transform:rotate(45deg);border:2px solid var(--ink)}
+.pip.on{background:var(--ink)}.pip.r.on{background:var(--rose);border-color:var(--rose)}
+</style></head><body>
+<div class="frame">
+ <div class="art gr" style="background-image:url(art/map-lotus-splash.png);background-position:60% 40%;filter:grayscale(var(--gray,1)) contrast(1.3) brightness(.45)"></div>
+ <div class="lit" style="--x:72%;--y:30%"></div>
+ <div class="L" style="background:radial-gradient(ellipse 32% 50% at 70% 45%,rgba(var(--cue-rgb),.55),transparent 70%);mix-blend-mode:screen"></div>
+ <div id="beams"></div>
+ <div id="crowd"></div>
+ <div class="shade" style="background:linear-gradient(90deg,rgba(var(--bg-rgb),.95) 0%,rgba(var(--bg-rgb),.75) 34%,rgba(var(--bg-rgb),0) 58%)"></div>
+ <div class="floor" style="height:40%"></div><div class="ceil"></div>
+ <div id="pt"></div>
+ <div class="sweep" style="--sx:44%"></div>
+ <div class="vig"></div><div class="grain"></div>
+ <div id="top"></div>
+ <div style="position:absolute;left:72px;top:150px">
+  <div class="mono" style="color:var(--rose);font-size:20px"><span class="tick"></span>Map 2 · Lotus · Final</div>
+  <div style="display:flex;align-items:center;gap:22px;margin-top:26px"><div id="mW"></div><div><div class="xb" style="font-size:64px;line-height:.95">Crimson Five</div><div class="cap" style="margin-top:8px;font-size:18px">Take Lotus · force the decider</div></div></div>
+  <div class="score" style="margin-top:34px"><span class="w">13</span><span class="d">/</span><span class="l">9</span></div>
+  <div style="display:flex;align-items:center;gap:18px;margin-top:28px">
+   <div class="cap" style="font-size:18px">Series</div>
+   <div id="mL1"></div><div class="xb" style="font-size:26px">NWL</div><div class="pip on"></div><div class="pip"></div>
+   <div class="xb" style="font-size:30px;margin:0 8px">1–1</div>
+   <div class="pip r on"></div><div class="pip"></div><div class="xb" style="font-size:26px">CRF</div>
+   <div class="cap" style="font-size:18px;margin-left:12px">· Decider next: Abyss</div>
+  </div>
+ </div>
+ <div class="stats glass">
+  <div class="st mvp"><div id="kf" style="width:88px;height:88px;flex:none;background:url(art/ag-jett-icon.png) center/cover;filter:grayscale(var(--gray,1)) contrast(1.1);outline:2px solid var(--rose)"></div><div><div class="cap" style="color:var(--rose)">Map MVP · Jett</div><div class="v" style="font-size:46px;margin-top:6px">KAIRO</div><div class="cap" style="margin-top:6px;color:var(--ink)">298 ACS · 24 / 13 / 3</div></div></div>
+  <div class="st"><div class="cap">First bloods</div><div class="v">14<small>/ 8</small></div></div>
+  <div class="st"><div class="cap">Pistol rounds</div><div class="v">2<small>/ 0</small></div></div>
+  <div class="st"><div class="cap">Clutches</div><div class="v">3<small>/ 1</small></div></div>
+  <div class="st"><div class="cap">Attack · Defence</div><div class="v">7<small>–5</small> 6<small>–4</small></div></div>
+ </div>
+ <div class="bot"><div class="cap">Esportra Winter Cup · Grand final · Best of 3</div><div class="rule"></div><div class="cap">Presented by</div><div class="kit">Sponsor slot</div></div>
+</div>
+<script>
+document.getElementById('top').outerHTML=chromeTop('<div class="mono" style="color:var(--i70)">Map result</div>');
+document.getElementById('mW').innerHTML=mono('CRF',96,'rose');
+document.getElementById('pt').innerHTML=particles(70,21,{kind:'spark',rose:.6,max:5,x0:900,w:1000,y0:60,h:700});
+const C=[['omen',830,30,700,.5,'left'],['sova',1310,10,700,.5,'right'],['killjoy',960,70,760,.15,'left'],['fade',1380,60,760,.15,'right'],['jett',1080,0,860,0,'right']];
+document.getElementById('crowd').innerHTML=C.map(([a,l,t,h,dk,r])=>agent(`art/ag-${a}-full.png`,{l,t,w:h*.78,h,size:'auto 112%',pos:'50% 0%',rim:r,dark:dk,light:dk>.3?.25:dk?.6:1})).join('');
+document.getElementById('beams').innerHTML=[ -28,-14,0,14,30].map((a,i)=>`<div class="beam" style="left:${1380+i*20}px;top:-40px;width:${60+i%2*50}px;height:1100px;transform:rotate(${a}deg);opacity:.32"></div>`).join('');
+window.HOLD=5;
+</script></body></html>

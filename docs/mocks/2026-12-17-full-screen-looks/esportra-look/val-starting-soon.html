@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><script src="lib.js"></script>
+<style>
+@keyframes drift{from{transform:scale(1.12) translate(1.5%,0)}to{transform:scale(1.04) translate(-1%,0)}}
+@keyframes sweep{0%{left:-30%}100%{left:120%}}
+@keyframes up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes agentIn{from{opacity:0;transform:translateX(80px) scale(1.04)}to{opacity:1;transform:none}}
+@keyframes float{from{transform:translateY(30px)}to{transform:translateY(-60px)}}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.bg{animation:drift 8s linear both}
+.sw1{animation:sweep 3.2s cubic-bezier(.6,0,.3,1) 1.2s both}
+.sw2{animation:sweep 3.2s cubic-bezier(.6,0,.3,1) 5.0s both}
+.a1{animation:up .7s cubic-bezier(.2,.9,.2,1) .2s both}
+.a2{animation:up .7s cubic-bezier(.2,.9,.2,1) .35s both}
+.a3{animation:up .8s cubic-bezier(.2,.9,.2,1) .5s both}
+.a4{animation:up .7s cubic-bezier(.2,.9,.2,1) .8s both}
+.a5{animation:up .7s cubic-bezier(.2,.9,.2,1) 1.0s both}
+.ag{animation:agentIn 1.4s cubic-bezier(.2,.9,.2,1) 0s both}
+.pt{animation:float 8s linear both}
+.glow{animation:pulse 4s ease-in-out infinite}
+.count{font-size:310px;font-weight:900;letter-spacing:-.02em;line-height:.8;position:relative}
+.count .ghost{position:absolute;left:14px;top:14px;color:transparent;-webkit-text-stroke:2px rgba(244,63,94,.55);z-index:-1}
+.count .c{display:inline-block}
+.count .colon{display:inline-block;position:relative;width:30px;height:.66em;margin:0 26px 0 22px}.count .colon i{position:absolute;left:0;width:30px;height:30px;background:var(--rose);box-shadow:0 0 30px rgba(244,63,94,.8)}.count .colon i:first-child{top:.1em}.count .colon i:last-child{bottom:.02em}
+.vs{display:flex;align-items:center;gap:26px}
+.tm{display:flex;align-items:center;gap:18px}
+.tm .n{font-size:38px;font-weight:800;text-transform:uppercase;line-height:1}
+.tm .s{margin-top:8px}
+.maps{display:flex;gap:14px}
+.mp{position:relative;width:212px;height:118px;overflow:hidden;border-top:3px solid var(--i30)}
+.mp .art{filter:grayscale(1) contrast(1.2) brightness(.55)}
+.mp .nm{position:absolute;left:16px;bottom:12px;font-size:26px;font-weight:800;text-transform:uppercase;line-height:1}
+.mp .k{position:absolute;left:16px;top:12px}
+</style></head><body>
+<div class="frame" id="f">
+ <div class="L" style="overflow:hidden"><div class="art gr bg" style="background-image:url(art/map-lotus-splash.png);--x:80%"></div></div>
+ <div class="lit" style="--x:78%;--y:12%"></div>
+ <div class="bloom" style="--x:76%;--y:30%"></div>
+ <div class="L glow" style="background:radial-gradient(ellipse 30% 55% at 74% 55%,rgba(244,63,94,.35),transparent 70%);mix-blend-mode:screen"></div>
+ <div class="ag" id="agent"></div>
+ <div class="shade"></div>
+ <div class="floor" style="height:38%"></div>
+ <div class="ceil"></div>
+ <div class="pt" id="pt"></div>
+ <div class="sweep sw1" style="--sx:0"></div><div class="sweep sw2" style="--sx:0"></div>
+ <div class="vig"></div><div class="grain"></div>
+
+ <div id="top"></div>
+ <div style="position:absolute;left:72px;top:220px">
+  <div class="mono a1" style="color:var(--rose);font-size:20px"><span class="tick"></span>Grand final · Best of 3</div>
+  <div class="xb a2" style="font-size:96px;line-height:.95;margin-top:20px;letter-spacing:-.02em">Starting<br>soon</div>
+  <div class="count a3" style="margin-top:40px"><span class="c" id="m1">0</span><span class="c" id="m2">4</span><span class="colon"><i></i><i></i></span><span class="c" id="s1">5</span><span class="c" id="s2">9</span></div>
+  <div class="cap a3" style="margin-top:26px;font-size:18px">Broadcast begins · 18:00 CET · Lotus · Ascent · Bind</div>
+ </div>
+ <div class="a4" style="position:absolute;left:72px;bottom:118px;display:flex;align-items:flex-end;gap:56px">
+  <div class="vs glass cut" style="padding:24px 34px 24px 26px">
+   <div class="tm"><div id="mA"></div><div><div class="n">Night Owls</div><div class="cap s">Upper bracket · 4–1</div></div></div>
+   <div style="font-weight:900;font-size:30px;color:var(--rose);padding:0 10px">VS</div>
+   <div class="tm"><div id="mB"></div><div><div class="n">Crimson Five</div><div class="cap s">Lower bracket · 5–2</div></div></div>
+  </div>
+ </div>
+ <div class="a5" style="position:absolute;right:72px;bottom:118px;text-align:right">
+  <div class="cap" style="margin-bottom:12px">Map pool tonight</div>
+  <div class="maps" id="maps"></div>
+ </div>
+ <div class="bot"><div class="cap">esportra.com/wintercup</div><div class="rule"></div><div class="cap">Presented by</div><div class="kit">Sponsor slot</div></div>
+</div>
+<script>
+document.getElementById('top').outerHTML=chromeTop('<div class="mono live" style="color:var(--i70)">Live soon</div>');
+document.getElementById('agent').innerHTML=agent('art/ag-omen-full.png',{l:880,t:0,w:1180,h:1080,size:'auto 118%',pos:'50% 0%',rim:'right',light:.95});
+document.getElementById('mA').innerHTML=mono('NWL',72);document.getElementById('mB').innerHTML=mono('CRF',72,'rose');
+document.getElementById('pt').innerHTML=particles(90,7,{kind:'dust',rose:.3,max:7});
+document.getElementById('maps').innerHTML=['lotus','ascent','bind'].map((m,i)=>`<div class="mp"${i==0?' style="border-color:var(--rose)"':''}><div class="art" style="background-image:url(art/map-${m}-list.png)"></div><div class="L" style="background:linear-gradient(0deg,rgba(9,9,11,.85),transparent 70%)"></div><div class="cap k" style="font-size:15px">Map ${i+1}</div><div class="nm">${m}</div></div>`).join('');
+// countdown follows animation time: starts 05:06 and ticks
+window.onT=t=>{const total=306-Math.floor(t);const m=Math.floor(total/60),s=total%60;const d=String(m).padStart(2,'0')+String(s).padStart(2,'0');['m1','m2','s1','s2'].forEach((id,i)=>document.getElementById(id).textContent=d[i]);};
+window.HOLD=7;
+</script></body></html>
