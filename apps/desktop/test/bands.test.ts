@@ -54,15 +54,28 @@ test('a template applies to every graphic', { skip: !chromium && 'needs Playwrig
       await page.goto(`file://${OVERLAYS}/${graphicPage(graphic)}.html?preview=1&template=${encodeURIComponent(JSON.stringify(tpl))}`);
       await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
       await page.waitForTimeout(500);
+      // Under a busy test run entrances can still be running: finish them so every part has its size.
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless loops keep running */ } }));
       const found = await page.evaluate(() => (window as any).HUD.templateRects());
       const styled = await page.evaluate(() => document.querySelectorAll('[data-tpl]').length);
       page.off('pageerror', onError);
       assert.deepEqual(errors, [], `${graphic}: no script errors`);
       assert.equal(found.graphic, graphic, `${graphic}: the page knows which graphic it shows`);
-      const share = Object.keys(found.parts).length / GRAPHICS[graphic]!.parts.length;
+      // The Game and Esportra looks' layers ("im", 17 Dec) are on the page only in those looks: checked below.
+      const own = GRAPHICS[graphic]!.parts.filter(([id]) => id !== 'im' && !id.startsWith('im.'));
+      const share = Object.keys(found.parts).filter((id) => id !== 'im' && !id.startsWith('im.')).length / own.length;
       assert.ok(share >= 0.4, `${graphic}: only ${Object.keys(found.parts).join(', ')} of its parts are on the sample page`);
       assert.ok(styled > 0, `${graphic}: parts were styled`);
       if (graphic === 'map-veto|band') assert.equal(await page.evaluate(() => document.querySelector('.bd-title')!.textContent), 'CHANGED');
+      if (own.length < GRAPHICS[graphic]!.parts.length) for (const look of ['game', 'esportra']) {
+        await page.goto(`file://${OVERLAYS}/${graphicPage(graphic)}.html?preview=1&look=${look}&template=${encodeURIComponent(JSON.stringify(tpl))}`);
+        await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* endless loops keep running */ } })); // entrances done: every layer has its size
+        const im = Object.keys((await page.evaluate(() => (window as any).HUD.templateRects())).parts).filter((id) => id === 'im' || id.startsWith('im.'));
+        assert.ok(im.includes('im') && im.length >= 10, `${graphic} [${look}]: the look's layers are on the page (${im.length})`);
+        assert.ok(await page.evaluate(() => document.querySelectorAll('.im [data-tpl], .im[data-tpl]').length) > 0, `${graphic} [${look}]: a template styles the look`);
+      }
     }
   } finally {
     await browser.close();
@@ -114,10 +127,16 @@ test('samples, entrances on appear, and the cost of a HUD template', { skip: !ch
       await new Promise((r) => setTimeout(r, 6000));
       return out;
     });
+    // The limit is on the median pass, not the mean (18 Dec): under a full parallel test run a few passes land on a busy
+    // CPU and drag the mean past 2 ms (2.1–2.3 ms seen) while the same file alone stays well under. Load only adds time
+    // to some passes, so the median ignores it, but a real slowdown of apply moves every pass, so the median still
+    // catches it at the same 2 ms. The worst pass keeps its own 8 ms cap.
+    const sorted = [...times].sort((a, b) => a - b), mid = sorted.length >> 1;
+    const median = sorted.length ? (sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2) : 0;
     const avg = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length), worst = Math.max(...times);
-    console.log(`template apply: ${times.length} passes, ${avg.toFixed(2)} ms average, ${worst.toFixed(2)} ms worst`);
+    console.log(`template apply: ${times.length} passes, ${median.toFixed(2)} ms median, ${avg.toFixed(2)} ms average, ${worst.toFixed(2)} ms worst`);
     assert.ok(times.length >= 3, 'the template was re-applied as the round ran');
-    assert.ok(avg < 2 && worst < 8, `apply stays fast (${avg.toFixed(2)} ms avg, ${worst.toFixed(2)} ms worst)`);
+    assert.ok(median < 2 && worst < 8, `apply stays fast (${median.toFixed(2)} ms median, ${worst.toFixed(2)} ms worst)`);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -271,6 +290,79 @@ test('veto steps follow the best-of; a lock-in flashes only that card', { skip: 
     assert.deepEqual(cards.after, ['locked just', 'empty', 'locked']);
     assert.deepEqual(cards.later, ['locked just', 'empty', 'locked'], 'an unrelated update changes nothing');
     assert.equal(cards.count, '9 OF 10 LOCKED');
+  } finally {
+    await browser.close();
+  }
+});
+
+test('an editor draft shows each change at once, though its id and save time stay the same (20 Nov)', { skip: !chromium && 'needs Playwright' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    // As in the editor: the overlay in a frame, with a one-off key, and drafts posted by the parent.
+    await page.goto(`file://${OVERLAYS}/map-result.html?preview=1`);
+    await page.setContent(`<iframe id="f" style="width:1920px;height:1080px;border:0" src="file://${OVERLAYS}/map-result.html?preview=1&editorKey=k1"></iframe>`);
+    const frame = () => page.frames().find((f: any) => f.url().includes('editorKey=k1'));
+    for (let i = 0; i < 50 && !(await frame()?.evaluate(() => (window as any).HUD_READY === true).catch(() => false)); i++) await page.waitForTimeout(200);
+    const send = (parts: object) => page.evaluate((p: object) => (document.getElementById('f') as HTMLIFrameElement).contentWindow!.postMessage({ type: 'AIR_TEMPLATE_DRAFT', key: 'k1', template: { id: 'same', updatedAt: 5, graphic: 'map-result|full', parts: p } }, '*'), parts);
+    const style = () => frame()!.evaluate(() => document.querySelector('.scene')!.getAttribute('style') ?? '');
+    await send({});
+    await page.waitForTimeout(300);
+    await send({ background: { radius: 12 } });
+    await page.waitForTimeout(300);
+    assert.match(await style(), /border-radius: 12px/);
+    const pic = `/packs/pubgm/${'b'.repeat(64)}.png`;
+    await send({ background: { picture: { src: pic, kind: 'wallpaper' } } });
+    await page.waitForTimeout(300);
+    assert.match(await style(), new RegExp(`background-image: url\\("${pic}"\\)`));
+    assert.doesNotMatch(await style(), /border-radius/);
+  } finally { await browser.close(); }
+});
+
+test('on air, the bracket page draws the event bracket when no broadcast bracket is set (26 Nov)', { skip: !chromium && 'needs Playwright' }, async () => {
+  // bracket-presentation.js draws Esportra's broadcastBracket; nothing sets it yet, so on air (no preview) the page
+  // must fall back to the event's own bracket, as previews always did. Before, it said "Bracket not selected".
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e: Error) => errors.push(e.message));
+    await page.goto(`file://${OVERLAYS}/bracket.html`);
+    await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    const text = await page.evaluate(() => document.body.innerText);
+    assert.deepEqual(errors, []);
+    assert.ok(!/Bracket not selected/.test(text), 'no empty panel on air');
+    assert.match(text, /PLAYOFFS/);
+    assert.match(text, /NIGHT OWLS/);
+  } finally {
+    await browser.close();
+  }
+});
+
+// 4 Dec: a series map that has no name yet (after the series, or before a map is chosen) reads TBD; the word
+// undefined is never drawn by any page that lists the series.
+test('a series map without a name never draws undefined', { skip: !chromium && 'needs Playwright' }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    const errors: string[] = [];
+    page.on('pageerror', (e: Error) => errors.push(e.message));
+    for (const name of ['match-intro', 'match-intro-band', 'series', 'series-band', 'agent-select-band', 'ingame']) {
+      await page.goto(`file://${OVERLAYS}/${name}.html?preview=1`);
+      await page.waitForFunction(() => (window as any).HUD_READY === true, null, { timeout: 10_000 });
+      await page.evaluate(() => {
+        const H = (window as any).HUD;
+        H.state.series = [{ map: 'HAVEN', pick: 1, score: [9, 13], winner: 1 }, { pick: 0, score: [13, 10], winner: 0 }, { pick: -1, score: null, winner: null }];
+        H.state.map.number = 3; H.state.show.seriesMaps = true;
+        H.subs.forEach((f: any) => f(H.state));
+      });
+      await page.waitForTimeout(700);
+      const text = await page.evaluate(() => document.body.innerText);
+      assert.ok(!/undefined/i.test(text), `${name}: no "undefined" on the page`);
+      if (name === 'match-intro' || name === 'series') assert.ok(/TBD/.test(text), `${name}: the nameless map reads TBD`);
+    }
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

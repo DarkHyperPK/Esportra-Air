@@ -9,10 +9,11 @@ const { chromium } = require('playwright');
 const HOST = process.argv.find((a) => a.startsWith('http')) || 'http://127.0.0.1:5320';
 const jsonOut = process.argv.includes('--json') ? process.argv[process.argv.indexOf('--json') + 1] : null;
 
-const PAGE = (g) => (g === 'hud' ? 'ingame' : (() => { const [screen, style] = g.split('|'); return style === 'band' ? (screen === 'holding' ? 'break-frame' : `${screen}-band`) : screen; })());
+const PAGE = (g) => (g === 'hud' ? 'ingame' : g === 'brhud' ? 'br-hud' : (() => { const [screen, style] = g.split('|'); return style === 'band' ? (screen === 'holding' ? 'break-frame' : `${screen}-band`) : screen; })());
 const SAMPLES = {
   hud: ['', 'spike', 'pause', 'timeout', 'banner', 'poll', 'scoreboard', 'economy', 'recap', 'duel', 'compare', 'lowerthird', 'sponsor'],
   'holding|full': ['starting', 'brb', 'ending'],
+  brhud: ['rail', 'grid', 'strip', 'moments'],
 };
 
 async function audit(page, graphic) {
@@ -63,14 +64,19 @@ async function audit(page, graphic) {
   const graphics = await page.evaluate(() => Object.keys(window.AirTemplates.GRAPHICS));
   const report = {};
   let gaps = 0;
-  for (const g of graphics) {
-    for (const sample of SAMPLES[g] || ['']) {
-      const q = new URLSearchParams({ preview: '1', screen: '1', ...(sample && g === 'hud' ? { sample } : {}), ...(sample && g !== 'hud' ? { mode: sample } : {}) });
+  const only = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+  for (const g of graphics.filter((x) => !only || x === only)) {
+    // Full screens with the looks' layers (PUBG MOBILE 17 Dec, core/br-im.js; VALORANT 18 Dec, core/val-im.js) are
+    // audited in all three looks: current, Game and Esportra.
+    const withLooks = await page.evaluate((x) => window.AirTemplates.partsOf(x).some((p) => p[0] === 'im'), g);
+    const looks = withLooks ? ['', 'game', 'esportra'] : [''];
+    for (const look of looks) for (const sample of SAMPLES[g] || ['']) {
+      const q = new URLSearchParams({ preview: '1', screen: '1', ...(sample && g === 'hud' ? { sample } : {}), ...(sample && g !== 'hud' ? { mode: sample } : {}), ...(look ? { look } : {}) });
       await page.goto(`${base}${PAGE(g)}.html?${q}`);
       await page.waitForFunction(() => window.HUD_READY, null, { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(1600);
       const r = await audit(page, g);
-      const key = sample ? `${g} (${sample})` : g;
+      const key = (sample ? `${g} (${sample})` : g) + (look ? ` [${look}]` : '');
       report[key] = r;
       gaps += r.missing.length;
       console.log(`${r.missing.length ? '✗' : '✓'} ${key.padEnd(34)} ${r.covered}/${r.leaves} reachable`);

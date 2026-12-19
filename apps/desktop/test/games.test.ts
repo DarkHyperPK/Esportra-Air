@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES, PROFILES, gameOf } from '../src/shared/games.ts';
+import { GAMES, PICKABLE_GAMES, PROFILES, gameOf } from '../src/shared/games.ts';
 
 test('every game module says what Air shows for it, in the producer’s words', () => {
   for (const g of GAMES) {
@@ -17,4 +17,13 @@ test('every game module says what Air shows for it, in the producer’s words', 
   assert.equal(gameOf('valorant')?.name, 'Valorant');
   assert.equal(gameOf(null), null);
   assert.deepEqual(PROFILES.map((p) => p.id), ['one-pc', 'observer', 'player-pcs']);
+});
+
+test('Free Fire is parked: not offered in pickers, but saved Free Fire data still loads', () => {
+  assert.ok(!PICKABLE_GAMES.some((g) => g.id === 'freefire'));
+  assert.ok(PICKABLE_GAMES.some((g) => g.id === 'pubgm'));
+  const ff = gameOf('freefire');
+  assert.equal(ff?.hidden, true);
+  assert.equal(ff?.available, true, 'still available, so a saved match or lobby of it opens');
+  assert.equal(ff?.shape, 'lobby');
 });

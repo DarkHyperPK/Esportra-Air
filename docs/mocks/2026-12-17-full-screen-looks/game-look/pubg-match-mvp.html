@@ -1,0 +1,51 @@
+<!doctype html><html data-game="pubg"><head><meta charset="utf-8"><link rel="stylesheet" href="lib.css"><link rel="stylesheet" href="fonts-pubg.css"><link rel="stylesheet" href="game.css"><script src="lib.js"></script><script src="game.js"></script>
+<style>
+.bg3d{position:absolute;left:-200px;right:-200px;top:300px;height:1300px;background:url(art/MIRAMAR.webp) center/1500px;filter:grayscale(var(--gray,1)) contrast(1.4) brightness(.55);transform:perspective(1100px) rotateX(60deg);transform-origin:50% 0;-webkit-mask:linear-gradient(180deg,transparent,#000 30%)}
+.srow{display:grid;grid-template-columns:200px 1fr 160px;align-items:center;gap:22px;height:64px;border-bottom:1px solid var(--i12)}
+.srow .k{font-family:M;font-weight:600;font-size:17px;letter-spacing:.16em;text-transform:uppercase;color:var(--i70)}
+.srow .v{font-weight:800;font-size:38px;text-align:right}
+.trk{position:relative;height:12px;background:var(--i06)}
+.trk .f{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(var(--ink-rgb),.5),var(--ink))}
+.trk .avg{position:absolute;top:-8px;bottom:-8px;width:2px;background:var(--i50)}
+.trk .best{position:absolute;right:-14px;top:-30px;font-family:M;font-size:15px;font-weight:700;letter-spacing:.14em;color:var(--rose)}
+.srow.hi .f{background:linear-gradient(90deg,rgba(var(--cue-rgb),.4),var(--rose));box-shadow:0 0 20px rgba(var(--cue-rgb),.6)}
+</style></head><body>
+<div class="frame">
+ <div class="L" style="background:radial-gradient(ellipse 60% 70% at 30% 40%,#24141a,var(--bg) 70%)"></div>
+ <div class="bg3d"></div>
+ <div id="wall"></div>
+ <div class="L" style="mix-blend-mode:overlay;background:radial-gradient(ellipse 40% 60% at 28% 45%,rgba(var(--cue-rgb),.95),transparent 70%)"></div>
+ <div class="L" style="mix-blend-mode:screen;background:radial-gradient(ellipse 26% 50% at 27% 44%,rgba(var(--cue-rgb),.55),transparent 70%)"></div>
+ <div style="position:absolute;left:40px;top:130px;font-size:430px;font-weight:900;letter-spacing:-.05em;line-height:.8;color:transparent;-webkit-text-stroke:2px rgba(var(--ink-rgb),.14)">MVP</div>
+ <div id="beams"></div>
+ <div id="hero" style="position:absolute;left:120px;bottom:0;width:760px;height:980px"></div>
+ <div class="L" style="background:linear-gradient(0deg,rgba(var(--bg-rgb),.95),transparent 30%),linear-gradient(90deg,transparent 40%,rgba(var(--bg-rgb),.88) 55%,rgba(var(--bg-rgb),.94))"></div>
+ <div id="pt"></div>
+ <div class="sweep" style="--sx:26%"></div>
+ <div class="vig"></div><div class="grain"></div>
+ <div id="top"></div>
+ 
+ <div style="position:absolute;left:1000px;right:72px;top:150px">
+  <div class="mono" style="color:var(--rose);font-size:20px"><span class="tick"></span>Match MVP · Match 9 · Sanhok</div>
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:18px">
+   <div><div class="huge" style="font-size:168px">Kaito</div>
+    <div style="display:flex;align-items:center;gap:14px;margin-top:20px"><span id="tm"></span><span class="xb" style="font-size:28px">Night Owls</span><span class="cap">· IGL · WWCD</span></div></div>
+   <div style="text-align:right"><div style="font-size:120px;font-weight:900;line-height:.85;color:var(--rose);letter-spacing:-.03em;text-shadow:0 0 50px rgba(var(--cue-rgb),.5)">94.6</div><div class="cap" style="margin-top:12px">MVP rating · lobby best</div></div>
+  </div>
+  <div style="margin-top:44px" id="rows"></div>
+  <div class="cap" style="margin-top:18px;display:flex;gap:22px;align-items:center"><span style="display:inline-block;width:2px;height:18px;background:var(--i50)"></span>Lobby average <span style="color:var(--rose)">■</span> Lobby best</div>
+ </div>
+ <div class="bot"><div id="kl"></div><div class="cap">Esportra Winter Cup · Group A · Day 2</div><div class="rule"></div><div class="cap">Presented by</div><div class="kit">Sponsor slot</div></div>
+</div>
+<script>
+document.getElementById('top').outerHTML=chromeTop('<div class="mono" style="color:var(--i70)">Match 9 of 12</div>');
+document.getElementById('tm').innerHTML=mono('NWL',44);
+document.getElementById('pt').innerHTML=particles(70,9,{kind:'dust',rose:.45,max:6,w:1000});
+// MVP character slot (kit render or player cut-out). Fallback: graded silhouette.
+document.getElementById('hero').innerHTML=charSlot(KIT.char('mvp'),{w:760,h:980,rim:'right',size:'contain',fallback:`<div style="filter:drop-shadow(6px -4px 0 rgba(var(--cue-rgb),.95)) drop-shadow(0 0 40px rgba(var(--cue-rgb),.5))">${soldier(580,{rim:'right',pose:1})}</div>`});
+document.getElementById('beams').innerHTML=[-20,-8,6,18].map((a,i)=>`<div class="beam" style="left:${380+i*60}px;top:-60px;width:${80+i%2*60}px;height:1000px;transform:rotate(${a}deg);opacity:.25"></div>`).join('');
+const R=[['Elims',9,.9,.35,1],['Damage','812',.86,.4,1],['Knocks',5,.71,.38,0],['Assists',2,.4,.3,0],['Survived','23:44',.98,.55,1],['Longest elim','286 m',.66,.32,0]];
+document.getElementById('rows').innerHTML=R.map(([k,v,f,a,b])=>`<div class="srow${b?' hi':''}"><div class="k">${k}</div><div class="trk"><div class="f" style="width:${f*100}%"></div><div class="avg" style="left:${a*100}%"></div>${b?'<div class="best"></div>':''}</div><div class="v">${v}</div></div>`).join('');
+document.getElementById('kl').outerHTML=logoSlot();document.getElementById('wall').outerHTML=wallSlot(KIT.wallpaper(2),'-webkit-mask:linear-gradient(90deg,#000 30%,transparent 60%)');window.KIT_READY=kitResolve();
+window.HOLD=5;
+</script></body></html>

@@ -24,6 +24,7 @@
     spike: v => { v.round = { ...v.round, phase: 'planted', endsAt: Date.now() + 26000 }; v.show = { ...v.show, spikeTimer: true }; },
     pause: v => { v.airPause = { kind: 'technical', startedAt: Date.now() - 134000 }; },
     timeout: v => { v.airPause = { kind: 'timeout', team: 0, startedAt: Date.now() - 21000 }; },
+    firstblood: v => { v.show = { ...v.show, moments: true }; v.killfeed = (v.killfeed || []).map((k, i) => (i === 0 ? { ...k, ts: HUD.now() - 100 } : { ...k, ts: 0 })); },
     banner: v => { v.banner = { ...v.banner, type: 'ace', team: 1, player: 0, ts: Date.now() - 100, hold: 3600000 }; },
     poll: v => { v.show = { ...v.show, poll: true }; },
     scoreboard: v => { v.show = { ...v.show, scoreboard: true }; },
@@ -35,6 +36,8 @@
     sponsor: v => { v.show = { ...v.show, lowerThird: true }; v.lowerThird = { kind: 'generic', title: (v.sponsors && v.sponsors[0] && v.sponsors[0].name) || 'SPONSOR', sub: 'Presented by', team: -1, player: 0 }; },
     starting: v => { v.holding = { ...v.holding, mode: 'starting' }; },
     brb: v => { v.holding = { ...v.holding, mode: 'brb' }; },
+    // Battle royale HUD layouts (core/br.js); strip shows its standings pop-up.
+    rail: v => { v.layout = { ...v.layout, brHud: 'rail' }; }, grid: v => { v.layout = { ...v.layout, brHud: 'grid' }; }, strip: v => { v.layout = { ...v.layout, brHud: 'strip' }; v.brPopup = true; },
     ending: v => { v.holding = { ...v.holding, mode: 'ending' }; },
   };
   try { if(Q.has('hudSettings'))previewPatch=window.AirHudSettings.validate(JSON.parse(Q.get('hudSettings'))); } catch (_) { /* Invalid preview settings never enter the match state. */ }
@@ -65,10 +68,13 @@
   const OUTPUT = /^\/o\/([0-9a-f-]{36})$/i.exec(location.pathname)?.[1] || null;
   if (!OUTPUT && SAMPLES[Q.get('sample')]) tplSample = Q.get('sample');
   try { if (!OUTPUT && Q.has('template')) tplDraft = { template: JSON.parse(Q.get('template')), brand: JSON.parse(Q.get('brand') || 'null') }; } catch (_) { tplDraft = null; }
-  const MATCH = PREVIEW ? null : Q.get('match') || (OUTPUT ? 'MAIN' : null); // previews are isolated from live rooms and browser storage
+  // Air's HUD stage (3 Dec): a preview page may follow one room, read only (the HUD library's private sample round,
+  // or the selected match on Live). Every other preview is isolated from live rooms and browser storage.
+  const FOLLOW_ROOM = PREVIEW && !OUTPUT && Q.get('follow') === '1' && /^[A-Za-z0-9_-]{2,40}$/.test(Q.get('match') || '') ? Q.get('match') : null;
+  const MATCH = PREVIEW ? FOLLOW_ROOM : Q.get('match') || (OUTPUT ? 'MAIN' : null);
   const previewNow = Date.now();
   const HUD = window.HUD = { subs: [], mods: [], events: [], now: PREVIEW && !SAMPLE_MOTION ? () => previewNow : () => Date.now(), preview: PREVIEW, demo: !PREVIEW && Q.has('demo'), live: !PREVIEW && !Q.has('demo') && !MATCH, match: MATCH };
-  if (!PREVIEW) HUD.now = () => {
+  if (!PREVIEW || FOLLOW_ROOM) HUD.now = () => {
     const clock = HUD.state?.simulation;
     return clock && Number.isFinite(clock.epoch) && Number.isFinite(clock.positionMs)
       ? clock.epoch + clock.positionMs + (clock.playing ? Math.max(0, Date.now() - clock.wallAt) * clock.speed : 0)
@@ -96,7 +102,10 @@
   HUD.reset = () => HUD.commit(clone(HUD_DEFAULT));
   HUD.resetClean = () => HUD.commit(clone(typeof HUD_CLEAN !== 'undefined' ? HUD_CLEAN : HUD_DEFAULT));
   HUD.on = f => { HUD.subs.push(f); f(HUD.state); };
-  function receive(s, opts = {}) { if(MATCH){receivedMatch=true;document.getElementById('hud')?.style.setProperty('visibility','visible');document.getElementById('waiting-match-data')?.remove();} sourceState = merge(MATCH?liveBase():clone(HUD_DEFAULT), s); HUD.state = previewSettings(sourceState); HUD.subs.forEach(f => f(HUD.state, opts)); }
+  function receive(s, opts = {}) { if(MATCH){receivedMatch=true;document.getElementById('hud')?.style.setProperty('visibility','visible');document.getElementById('waiting-match-data')?.remove();} sourceState = merge(MATCH?liveBase():clone(HUD_DEFAULT), s); HUD.state = previewSettings(sourceState); HUD.subs.forEach(f => f(HUD.state, opts)); if (FOLLOW_ROOM) followInfo(HUD.state); }
+  // A stage that follows a room learns the round number (Valorant's sample round), preview pages only.
+  let lastRound = 0;
+  function followInfo(st) { const n = st && st.round && st.round.number; if (n && n !== lastRound && window.parent !== window) { lastRound = n; window.parent.postMessage({ type: 'AIR_PREVIEW_INFO', round: n }, '*'); } }
   if (HUD.live) {
     if (bc) bc.onmessage = e => receive(e.data);
     addEventListener('storage', e => { if (e.key === KEY && e.newValue) { raw = e.newValue; receive(JSON.parse(e.newValue)); } });
@@ -133,6 +142,8 @@
   const agent = HUD.agent = n => n && CAT.agents[String(n).toUpperCase()];
   const weapon = HUD.weapon = n => n && CAT.weapons[String(n).toUpperCase()];
   const mapA = HUD.mapA = n => n && CAT.maps[String(n).toUpperCase()];
+  // A series map that has no name yet (a map not chosen) reads TBD, never the word undefined (4 Dec).
+  const mapName = HUD.mapName = n => (n == null || n === '' || n === 'undefined') ? 'TBD' : String(n);
   const armorIcon = a => a >= 50 ? CAT.gear['HEAVY ARMOR'] : a > 0 ? CAT.gear['LIGHT ARMOR'] : '';
   const ink = HUD.ink = hex => { const h = (hex || '#ffffff').replace('#', ''); const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16);
     const [r, g, b] = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
@@ -192,7 +203,7 @@
   /** A picture that fails shows its fallback once; the swap is remembered so a redraw does not retry it. */
   const fallbackOnError = root => root.querySelectorAll('img[data-fallback]').forEach(im => { if (im.onerror) return; im.onerror = () => { im.onerror = null; im.dataset.failed = im.getAttribute('src'); im.src = im.dataset.fallback; im.classList.add('fallback'); }; });
   const escH = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const logoOk = v => typeof v === 'string' && /^(\/air-assets\/[0-9a-f-]{36}|https:\/\/[^\s"'<>]+|\.\.\/[^\s"'<>]+)$/i.test(v);
+  const logoOk = HUD.logoOk = v => typeof v === 'string' && /^(\/air-assets\/[0-9a-f-]{36}|https:\/\/[^\s"'<>]+|\.\.\/[^\s"'<>]+)$/i.test(v);
   /** A team's logo as markup: its picture, or its tag on its colour. */
   const teamMark = (T, size) => logoOk(T.logo) ? `<img class="lg" src="${escH(T.logo)}" alt="" style="width:${size}px;height:${size}px">`
     : `<span class="lg mono-logo" style="width:${size}px;height:${size}px;--c:${escH(T.color)};font-size:${Math.round(size * .34)}px">${escH(T.tag)}</span>`;
@@ -306,7 +317,7 @@
   HUD.sceneBg = sceneBg; HUD.chrome = chrome; HUD.sceneFx = sceneFx;
   /** The map record Air sent (state.airRecord: the map the producer picked), applied over the room's live data,
       so Map result and Map breakdown can show map 1 while map 2 is live. Without a record the live data stays. */
-  const withRecord = s => {
+  const withRecord = HUD.withRecord = s => {
     const R = s.airRecord;
     if (!R || !Array.isArray(R.players) || !Array.isArray(R.teams) || !(R.map > 0)) return s;
     const v = { ...s, map: { ...s.map, number: R.map, name: R.name || s.map.name },
@@ -839,7 +850,7 @@
         });
         const Mm = mapA(s.map.name), played = s.series.filter(x => x.winner === 0 || x.winner === 1);
         const dia = t => Array.from({ length: Math.ceil((s.event.bestOf || 1) / 2) }, (_, i) => `<i class="${i < (s.teams[t].series || 0) ? 'w' : ''}" style="--c:${escH(s.teams[t].color)}"></i>`).join('');
-        morph(cols[1], `<div class="art">${Mm ? `<img src="${escH(Mm.tall)}" alt="">` : ''}<b>${escH(s.map.name)}</b></div><div class="info"><div class="score">${s.teams[0].series || 0} – ${s.teams[1].series || 0}<small class="mono">SERIES   ·   MAP ${escH(s.map.number || 1)}</small></div><div class="dia"><span>${dia(0)}</span><span>${dia(1)}</span></div><div class="played mono">${played.map(x => `${escH(x.map)} ${x.score[0]}–${x.score[1]}`).join('<br>')}</div></div>`);
+        morph(cols[1], `<div class="art">${Mm ? `<img src="${escH(Mm.tall)}" alt="">` : ''}<b>${escH(s.map.name ? s.map.name : 'TBD')}</b></div><div class="info"><div class="score">${s.teams[0].series || 0} – ${s.teams[1].series || 0}<small class="mono">SERIES   ·   MAP ${escH(s.map.number || 1)}</small></div><div class="dia"><span>${dia(0)}</span><span>${dia(1)}</span></div><div class="played mono">${played.map(x => `${escH(mapName(x.map))} ${x.score[0]}–${x.score[1]}`).join('<br>')}</div></div>`);
         fallbackOnError(row);
         const locked = now.flat().filter(x => x === 'locked').length;
         txt(cnt, `${locked} OF ${now.flat().length} LOCKED`);
@@ -854,7 +865,7 @@
       box.innerHTML = [0, 1].map(i => { const T = s.teams[i]; return `<div class="side ${i ? 'r' : 'l'}" style="--c:${T.color}"><div class="wash" style="background:radial-gradient(ellipse at ${i ? 70 : 30}% 45%,${T.color},transparent 60%)"></div><div class="tn disp hl">${T.name}</div><div class="ts mono">${T.series} ${T.series === 1 ? 'MAP' : 'MAPS'} WON</div></div>`; }).join('') +
         `<div class="vs">vs</div><div class="ev mono">${s.event.name}</div><div class="st disp hl">${s.event.stage}${EMPTY_PREVIEW ? '' : ' / BEST OF '+s.event.bestOf}</div><div class="mp">` +
         s.series.map((x, k) => { const Mm = mapA(x.map); const w = x.winner != null ? s.teams[x.winner].tag + ' ' + x.score.join('–') : (k === s.map.number - 1 ? 'LIVE' : 'UPCOMING');
-          return `<div>${Mm ? `<img src="${Mm.list}">` : ''}<span>${x.map}</span><em>MAP ${k + 1}   /   ${w}</em></div>`; }).join('') + '</div>';
+          return `<div>${Mm ? `<img src="${Mm.list}">` : ''}<span>${escH(mapName(x.map))}</span><em>MAP ${k + 1}   /   ${w}</em></div>`; }).join('') + '</div>';
       box.querySelectorAll('.side').forEach((sd, i) => { const l = logo(s.teams[i], 260, sd); l.style.position = 'absolute'; l.style.left = '350px'; l.style.top = '300px'; });
     } };
   };
@@ -881,7 +892,7 @@
       txt(hr, `${s.teams[0].tag} ${s.teams[0].series} – ${s.teams[1].series} ${s.teams[1].tag}   /   BO${s.event.bestOf}`);
       box.innerHTML = s.series.map((x, k) => { const Mm = mapA(x.map), done = x.winner != null, live = !done && k === s.map.number - 1;
         const pk = x.pick >= 0 ? `${s.teams[x.pick].tag} PICK` : 'DECIDER'; const sc_ = live ? [s.teams[0].score, s.teams[1].score] : x.score;
-        return `<div class="cd ${done ? 'done' : ''}" style="--c:${done ? s.teams[x.winner].color : 'transparent'};animation:tIn .6s ${.1 * k}s var(--ease) both;opacity:0;transform:translateY(40px)">${Mm ? `<img src="${Mm.splash}">` : ''}<div class="sh"></div><div class="no mono">MAP ${k + 1}</div>${live ? '<div class="live mono">● LIVE</div>' : ''}<div class="mn">${x.map}</div><div class="pk mono">${pk}</div>` +
+        return `<div class="cd ${done ? 'done' : ''}" style="--c:${done ? s.teams[x.winner].color : 'transparent'};animation:tIn .6s ${.1 * k}s var(--ease) both;opacity:0;transform:translateY(40px)">${Mm ? `<img src="${Mm.splash}">` : ''}<div class="sh"></div><div class="no mono">MAP ${k + 1}</div>${live ? '<div class="live mono">● LIVE</div>' : ''}<div class="mn">${escH(mapName(x.map))}</div><div class="pk mono">${pk}</div>` +
           `<div class="res">${[0, 1].map(i => { const lose = done && x.winner !== i; return `<div class="t ${lose ? 'lose' : ''}" style="order:${i ? 3 : 0}">${s.teams[i].tag}</div>`; }).join('')}<div class="s" style="order:1">${sc_ ? `<span class="${done && x.winner !== 0 ? 'lose' : ''}">${sc_[0]}</span><span style="color:#55555b"> – </span><span class="${done && x.winner !== 1 ? 'lose' : ''}">${sc_[1]}</span>` : '—'}</div></div><div class="bar"></div></div>`; }).join('');
     } };
   };
@@ -1010,7 +1021,7 @@
     return `<img class="win-ic" src="../core/assets/roundWinReason/${WIN_ICON[how]}.webp" alt="" width="${z}" height="${z}"${lum < 128 ? ' style="filter:brightness(0)"' : ''}>`;
   };
   HUD.roundIcon = RIC;
-  const sideOf = (s, t, r) => { const f = (s.firstSide || ['ATK', 'DEF'])[t], o = f === 'ATK' ? 'DEF' : 'ATK'; return r <= 12 ? f : r <= 24 ? o : ((r - 25) % 2 ? o : f); };
+  const sideOf = HUD.sideOf = (s, t, r) => { const f = (s.firstSide || ['ATK', 'DEF'])[t], o = f === 'ATK' ? 'DEF' : 'ATK'; return r <= 12 ? f : r <= 24 ? o : ((r - 25) % 2 ? o : f); };
   HUD.sideOf = sideOf;
   const alive = (s, t) => s.players[t].filter(p => p.alive);
   HUD.winProb = s => {                         // simple, explainable heuristic; set s.winProbOverride (0-100, team A) to drive it from a real model
@@ -1196,7 +1207,7 @@
       let score = '';
       if (isPast && x.score) score = `<span class="sc">${x.score[0]}-${x.score[1]}</span>`;
       else if (isLive) score = `<span class="sc">${s.teams[0].score}-${s.teams[1].score}</span>`;
-      return `<div class="tile ${stateClass}">${isPast ? winLogo : pickLogo}${badge}<span class="mn">${x.map}</span>${score}</div>`;
+      return `<div class="tile ${stateClass}">${isPast ? winLogo : pickLogo}${badge}<span class="mn">${escH(mapName(x.map))}</span>${score}</div>`;
     }
     return { update(s) {
       if (s.series.length <= 1) { toggle(m, false); return; }
@@ -1211,7 +1222,7 @@
   // A browser source for one graphic (Air's Rundown › Copy browser source, 17 Nov): ?only=<screen> shows that
   // graphic alone, only while Air has it on air (or always with &always=1), in &style=full|band (else the Take's).
   const ONLY = Q.get('only'), ALWAYS = Q.get('always') === '1', ONLY_STYLE = Q.get('style');
-  const FULLSCREEN = { 'match-intro': 'intro', 'map-veto': 'veto', 'agent-select': 'lineups', 'map-result': 'mapresult', series: 'series', halftime: 'halftime', standings: 'standings', 'player-profile': 'profile', champion: 'champion', 'cam-grid': 'camgrid', schedule: 'schedule', bracket: 'bracket', 'map-breakdown': 'mapbreakdown', 'postgame-player': 'pgplayer', 'postgame-matchup': 'matchup' };
+  const FULLSCREEN = { 'match-intro': 'intro', 'map-veto': 'veto', 'agent-select': 'lineups', 'map-result': 'mapresult', series: 'series', halftime: 'halftime', standings: 'standings', 'player-profile': 'profile', champion: 'champion', 'cam-grid': 'camgrid', schedule: 'schedule', bracket: 'bracket', 'map-breakdown': 'mapbreakdown', 'postgame-player': 'pgplayer', 'postgame-matchup': 'matchup', 'br-lobby': 'brlobby', 'br-today': 'brtoday', 'br-rankings': 'brrankings', 'br-overall': 'broverall', 'br-day': 'brday', 'br-wwcd': 'brwwcd', 'br-mvp': 'brmvp', 'br-champion': 'brchampion', 'br-teams': 'brteams', 'br-drop': 'brdrop', 'br-fraggers': 'brfraggers', 'br-tom': 'brtom', 'br-profile': 'brprofile', 'br-mstats': 'brmstats', 'br-pvp': 'brpvp' };
   M.fullscreen = root => {
     const slots = {};
     let shown = null, fsSp = null;
@@ -1324,7 +1335,7 @@
       HUD.state=previewSettings(sourceState);
       if(SAMPLE_MOTION){HUD.state.holding.target=previewNow+(HUD.state.holding.minutes||5)*60000;sourceState.holding.target=HUD.state.holding.target;}
       if(!SAMPLE_MOTION)document.body.classList.add('hud-preview');
-      if(!EMPTY_PREVIEW) E('div', 'preview-label', document.body, 'PREVIEW · SAMPLE DATA');
+      if(!EMPTY_PREVIEW && !(FOLLOW_ROOM && !/^__ESA_SIM_/.test(FOLLOW_ROOM))) E('div', 'preview-label', document.body, 'PREVIEW · SAMPLE DATA');
     }
     // Static screens still preview their real design with no game data.
     const hideEmpty = EMPTY_PREVIEW && !list.every(name => ['holding','intro','casters','eventbug','sponsor','lowerthird','ticker'].includes(name));
@@ -1355,7 +1366,7 @@
     // layout.pauseStyle 'bar' (approved mock 15 Nov): a bar along the bottom with the team, the score, its sponsor and a countdown.
     const pauseBar = E('div', 'pause-bar', root); let barSig = '';
     const updateAirPause = s => {
-      const panel = s.airPause, enabled = (!PREVIEW || tplSample === 'pause' || tplSample === 'timeout') && ['technical', 'timeout'].includes(panel?.kind) && Number.isFinite(panel.startedAt);
+      const panel = s.airPause, enabled = (!PREVIEW || FOLLOW_ROOM || tplSample === 'pause' || tplSample === 'timeout') && ['technical', 'timeout'].includes(panel?.kind) && Number.isFinite(panel.startedAt);
       const asBar = !!enabled && s.layout && s.layout.pauseStyle === 'bar';
       pausePanel.classList.toggle('on', !!enabled && !asBar);
       const vis = enabled && !asBar ? 'visible' : 'hidden', hid = enabled && !asBar ? 'false' : 'true';
@@ -1391,6 +1402,12 @@
     };
     HUD.on(updateAirPause);
     HUD.subs.push(updateFeedTag); updateFeedTag(HUD.state);
+    // The show's full-screen look (17 Dec): ?look= on the page, else the room's `layout.look`; absent = classic (the
+    // full screens as before). The page carries it as data-look; core/br-im.js draws the PUBG MOBILE full screens in it.
+    const LOOKS = /^(game|esportra|classic)$/;
+    HUD.fullLook = st => (LOOKS.test(Q.get('look') || '') ? Q.get('look') : st && st.layout && LOOKS.test(st.layout.look || '') ? st.layout.look : 'classic');
+    const setLook = st => { const v = HUD.fullLook(st); if (document.body.dataset.look !== v) document.body.dataset.look = v; };
+    HUD.subs.push(setLook); setLook(HUD.state);
     HUD.subs.push((s, opts) => mods.forEach(m => m.update(s, opts))); mods.forEach(m => m.update(HUD.state, {snapshot:true}));
     templates(root, list);
     // A preview inside Air (an iframe) does no work while it is scrolled out of sight: no ticks, no frames and
@@ -1415,7 +1432,7 @@
   function templates(root, list) {
     const T = window.AirTemplates; if (!T) return;
     const byModule = {}; Object.entries(FULLSCREEN).forEach(([id, m]) => { byModule[m] = id + '|full'; }); Object.entries(HUD.BANDS || {}).forEach(([id, m]) => { byModule[m] = id + '|band'; });
-    byModule.holding = 'holding|full'; byModule.casters = 'casters|full';
+    byModule.holding = 'holding|full'; byModule.casters = 'casters|full'; byModule.brhud = 'brhud';
     const host = list.includes('fullscreen'), page = list.length === 1 && byModule[list[0]] ? byModule[list[0]] : 'hud';
     const find = (s, id) => (Array.isArray(s.airTemplates) ? s.airTemplates : []).find(t => t && t.id === id) || null;
     let queued = false, entered = false, first = true;
@@ -1473,22 +1490,76 @@
     addEventListener('load', later, true); addEventListener('error', later, true);
     if (document.fonts) document.fonts.ready.then(later);
   };
+  // ── Air's HUD stage (S5): what a preview page lets Air's stage control. Nothing here runs on an OBS output. ──
+  const PV_DUR = 20 * 60 * 1000, PV_HEX = /^#[0-9a-f]{6}$/i;
+  const PV_VAL_MOMENTS = { fb: 'firstblood', spike: 'spike', ace: 'banner' };
+  const pv = HUD.pv = {};
+  let pvAt = 0, pvPosted = 0, pvTimer = 0;
+  const pvPost = () => { if (window.parent !== window) window.parent.postMessage({ type: 'AIR_PREVIEW_POS', pos: Math.round(pv.pos || 0), dur: PV_DUR, playing: !!pv.playing, speed: pv.speed || 1 }, '*'); };
+  function pvStep() {
+    const now = performance.now(), dt = Math.min(500, now - pvAt); pvAt = now;
+    if (pv.playing) { pv.pos = Math.min(PV_DUR, (pv.pos || 0) + dt * (pv.speed || 1)); if (pv.pos >= PV_DUR) pv.playing = false; }
+    if (!pv.playing) { clearInterval(pvTimer); pvTimer = 0; }
+    if (now - pvPosted > 240 || !pv.playing) { pvPosted = now; pvPost(); }
+  }
+  function previewControl(d) {
+    if (d.type === 'AIR_PREVIEW_SET' && d.set && typeof d.set === 'object') {
+      const set = d.set;
+      if ('layout' in set) pv.layout = /^(rail|grid|strip)$/.test(set.layout) ? set.layout : undefined;
+      if ('moment' in set) {
+        pv.moment = typeof set.moment === 'string' && /^[a-z.]{1,24}$/.test(set.moment) ? set.moment : null;
+        tplSample = PV_VAL_MOMENTS[pv.moment] && SAMPLES[PV_VAL_MOMENTS[pv.moment]] ? PV_VAL_MOMENTS[pv.moment] : null;
+      }
+      if ('brand' in set) {
+        const b = set.brand, kit = {};
+        if (b && typeof b === 'object' && PV_HEX.test(b.primary || '')) {
+          ['primary', 'secondary', 'panel', 'text', 'atk', 'def'].forEach(k => { if (PV_HEX.test(b[k] || '')) kit[k] = b[k].toLowerCase(); });
+          pv.brand = { ...kit, emblem: typeof b.emblem === 'string' && /^\/air-assets\/[0-9a-f-]{36}$/i.test(b.emblem) ? b.emblem : '' };
+        } else pv.brand = null;
+        const keep = tplDraft && tplDraft.template ? tplDraft.template : null;
+        tplDraft = keep || pv.brand ? { template: keep, brand: pv.brand ? kit : null } : null;
+      }
+      if ('sample' in set) pv.sample = !!set.sample;
+      if ('speed' in set && [0.5, 1, 2, 4, 8].includes(+set.speed)) pv.speed = +set.speed;
+    }
+    if (d.type === 'AIR_PREVIEW_PLAY') {
+      pv.sample = true; pv.playing = !!d.playing;
+      if ([0.5, 1, 2, 4, 8].includes(+d.speed)) pv.speed = +d.speed;
+      if (pv.playing && (pv.pos || 0) >= PV_DUR) pv.pos = 0;
+      if (pv.playing && !pvTimer) { pvAt = performance.now(); pvTimer = setInterval(pvStep, 100); }
+    }
+    if (d.type === 'AIR_PREVIEW_SEEK' && Number.isFinite(+d.ms)) { pv.sample = true; pv.pos = Math.max(0, Math.min(PV_DUR, +d.ms)); }
+    if (HUD.templateRefresh) HUD.templateRefresh();
+    if (d.type !== 'AIR_PREVIEW_SET' || 'sample' in d.set) pvPost();
+  }
   addEventListener('message', event => {
     if (event.source !== window.parent || window.parent === window) return;
     // Air's template editor (preview pages only): a draft to show, its entrance, and where the parts are.
     // Air's app page is a file, so its origin is not usable: the parent and a one-off key in the URL are checked.
     if (/^AIR_TEMPLATE_/.test(event.data?.type || '') && !OUTPUT && PREVIEW && Q.get('editorKey') && event.data.key === Q.get('editorKey')) {
       const d = event.data;
-      if (d.type === 'AIR_TEMPLATE_DRAFT') { tplDraft = d.template || d.brand ? { template: d.template || null, brand: d.brand || null } : null; HUD.templateRefresh && HUD.templateRefresh(); }
+      if (d.type === 'AIR_TEMPLATE_DRAFT') { tplDraft = d.template || d.brand ? { template: d.template ? Object.assign(d.template, { draft: true }) : null, brand: d.brand || null } : null; HUD.templateRefresh && HUD.templateRefresh(); }
       if (d.type === 'AIR_TEMPLATE_PLAY' && HUD.templatePlay) HUD.templatePlay();
-      if (d.type === 'AIR_TEMPLATE_SAMPLE') { tplSample = SAMPLES[d.sample] ? d.sample : null; HUD.templateRefresh && HUD.templateRefresh(); }
+      if (d.type === 'AIR_TEMPLATE_SAMPLE') { tplSample = SAMPLES[d.sample] ? d.sample : null; HUD.brSample = /^(rail|grid|strip|moments)$/.test(d.sample || '') ? d.sample : null; HUD.templateRefresh && HUD.templateRefresh(); HUD.subs.forEach(f => f(HUD.state)); }
       if ((d.type === 'AIR_TEMPLATE_DRAFT' || d.type === 'AIR_TEMPLATE_RECTS' || d.type === 'AIR_TEMPLATE_SAMPLE') && HUD.templateRects) { sendRects(d.id); watchRects(); }
+      return;
+    }
+    // Air's HUD stage (S5): layout, moment, brand and the sample game's clock. Same one-off key as the editor, preview pages only.
+    if (/^AIR_PREVIEW_/.test(event.data?.type || '')) {
+      if (!OUTPUT && PREVIEW && Q.get('editorKey') && event.data.key === Q.get('editorKey')) previewControl(event.data);
       return;
     }
     // Show text: Air's draft (mode, message, countdown and this match's teams) shown on the editable preview.
     if (event.data?.type === 'AIR_SHOW_DRAFT' && SHOW_EDIT && !OUTPUT && event.data.key === Q.get('editorKey')) {
       const d = event.data;
       receive(mergePatch(clone(sourceState), { holding: d.holding || {}, ...(d.teams ? { teams: d.teams } : {}), ...(d.event ? { event: d.event } : {}) }));
+      return;
+    }
+    // Battle royale theme editor (23 Nov): the draft theme and the lobby's pictures, on preview pages only.
+    if (event.data?.type === 'AIR_BR_DRAFT' && PREVIEW && !OUTPUT && Q.get('editorKey') && event.data.key === Q.get('editorKey')) {
+      const d = event.data.fields || {}, keep = {};
+      ['airBrTheme', 'airPack', 'brEmblem', 'brEvent', 'brSponsors'].forEach(k => { if (k in d) keep[k] = d[k]; });
+      receive(Object.assign(clone(sourceState), keep));
       return;
     }
     if (event.data?.type === 'AIR_HUD_PREVIEW_PROBE' && window.HUD_READY)

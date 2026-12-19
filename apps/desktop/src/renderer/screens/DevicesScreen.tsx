@@ -10,9 +10,10 @@ import type { PageProps } from '../App.tsx';
 import { CamerasPanel } from '../components/Cameras.tsx';
 import { PageHeader } from '../components/Chrome.tsx';
 import { cameraText } from '../components/Editors.tsx';
+import { Help } from '../components/Help.tsx';
 import { JoinPanel } from '../components/Join.tsx';
 import { CaptureScreen } from './CaptureScreen.tsx';
-import { Face } from './MatchWorkspace.tsx';
+import { Face } from '../components/MatchPanels.tsx';
 
 type Tab = 'checkin' | 'cameras' | 'data';
 const age = (ms: number | null) => (ms === null ? '' : ms < 1000 ? 'now' : ms < 60_000 ? `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s` : `${Math.round(ms / 60_000)} min`);
@@ -56,9 +57,9 @@ function CheckIn({ s, run }: Pick<PageProps, 's' | 'run'>) {
                 </div>
               )}
             {d.fromGame && d.seats.length > 0 && [0, 1].map((t) => <div key={t} className="seats">{d.seats.filter((x) => x.team === t).map((x) => <Seat key={`${x.team}-${x.index}`} s={s} seat={x} />)}</div>)}
-            {!d.fromGame && d.pcs.length > 0 && <p className="muted t-sm">No player names until the match starts: then the game lists its players and each PC pairs with its seat by itself.</p>}
+            {!d.fromGame && d.pcs.length > 0 && <p className="muted t-sm">Names and seats appear when the match starts.</p>}
             {d.fromGame && d.unseated.map((u) => <div key={u.id} className="alert info"><span><b>{u.name}</b> · {u.detail}</span></div>)}
-            <p className="faint t-xs">A player without a PC still plays on air: their health and abilities stay hidden, never shown out of date.</p>
+            <p className="faint t-xs title-row">A player without a PC still plays on air.<Help label="players without a PC">Their health and abilities stay hidden, never shown out of date.</Help></p>
           </section>
         )}
         <section className="stack" style={{ gap: 8 }}>
@@ -68,7 +69,7 @@ function CheckIn({ s, run }: Pick<PageProps, 's' | 'run'>) {
             {d.observers.map((o) => (
               <div key={o.id} className="li device-row"><i className={`dot ${o.data === 'standby' ? 'warn' : o.ageMs !== null && o.ageMs < 10_000 ? 'ok' : 'warn'}`} /><span><b>{o.name}</b><br /><span className="muted t-sm">Observer PC · {dataLine(o.data)}{o.data === 'source' && s.readout?.observed ? ` · watching ${s.readout.observed.name}` : ''} · {o.ageMs === null ? 'no data yet' : `last update ${age(o.ageMs)} ago`}</span></span><UseButton role={o.data} id={`peer:${o.id}`} run={run} /></div>
             ))}
-            {[d.thisPc, ...d.observers.map((o) => o.data)].filter((x) => x === 'standby').length > 0 && <p className="faint t-xs">Game data comes from one PC at a time, so nothing is counted twice. A standby PC takes over by itself if the game data PC stops sending for 5 seconds.</p>}
+            {[d.thisPc, ...d.observers.map((o) => o.data)].filter((x) => x === 'standby').length > 0 && <p className="faint t-xs title-row">Game data comes from one PC at a time.<Help label="game data sources">So nothing is counted twice. A standby PC takes over by itself if the game data PC stops sending for 5 seconds.</Help></p>}
           </div>
         </section>
       </div>
@@ -108,7 +109,7 @@ function Cameras({ s, run, go }: Pick<PageProps, 's' | 'run' | 'go'>) {
             );
           })}
         </div>
-        <p className="faint t-xs">The first two people with a camera fill the desk’s two windows when you go live. Someone without a camera shows their photo.</p>
+        <p className="faint t-xs">Air does not add a desk scene or camera sources to OBS: put your talent cameras in your own scenes.</p>
       </section>
       <CamerasPanel s={s} run={run} />
     </div>

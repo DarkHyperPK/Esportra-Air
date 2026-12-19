@@ -59,6 +59,8 @@
   const card = (r, p, right) => { const A = HUD.agent(p.agent); return `<div class="pg-p ${right ? 'r' : ''}" style="--c:${esc(r.teams[p.t].color)}">${A && A.full ? `<img src="${A.full}" alt="">` : ''}<div class="nm">${esc(p.name)}<small>${esc(r.teams[p.t].name)} · ${esc(A ? A.name : p.agent)}</small></div></div>`; };
   const STATS = { k: ['KILLS', p => p.k], d: ['DEATHS', p => p.d], a: ['ASSISTS', p => p.a], fk: ['FIRST KILLS', p => p.fk], fd: ['FIRST DEATHS', p => p.fd], kd: ['K / D', p => kd(p)], multi: ['MULTI-KILLS', p => p.multi], hs: ['HS%', p => (p.hsPct === null ? null : p.hsPct + '%')], adr: ['ADR', p => p.adr] };
   const statList = s => (Array.isArray(s.airPostStats) && s.airPostStats.length ? s.airPostStats : ['k', 'd', 'a', 'fk', 'kd']).filter(k => STATS[k]).slice(0, 6);
+  /** What core/val-im.js needs to draw these two in the Game and Esportra looks. */
+  HUD.pg = { record: s => (s.airRecord && Array.isArray(s.airRecord.players) ? s.airRecord : sampleRoom() ? sampleRecord(s) : null), chosen, topFrag, STATS, statList, mapTitle: r => (r.map ? `MAP ${r.map} · ${r.name}` : 'THE SERIES') };
 
   // Post-game player: one player and the stats ticked in Air.
   M.pgplayer = root => scene(root, 'pg-player', 'PLAYER OF THE MAP', (s, r) => {
